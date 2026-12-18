@@ -1,0 +1,662 @@
+{
+  "univariate": {
+    "Random Forest": {
+      "depth": null,
+      "leaf": 2
+    },
+    "Ridge": {
+      "lag": 4,
+      "alpha": 100
+    },
+    "SVR": {
+      "C": 1,
+      "gamma": 0.01,
+      "epsilon": 0.05
+    },
+    "KELM": {
+      "C": 50,
+      "theta": 10
+    },
+    "PSOKELM": {
+      "lag": 3
+    }
+  },
+  "grouped": {
+    "T5-01": {
+      "model": "ARIMA",
+      "group": 0,
+      "input_mode": "raw",
+      "scale": 1.0
+    },
+    "T5-02": {
+      "model": "LSTM",
+      "group": 0,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "epochs": 600,
+        "lr": 0.01,
+        "param": {
+          "hidden": 8,
+          "length": 13
+        },
+        "decay": 0.0,
+        "exo_scale": 1.0,
+        "patience": 15
+      }
+    },
+    "T5-03": {
+      "model": "BiLSTM",
+      "group": 0,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "epochs": 600,
+        "lr": 0.003,
+        "param": {
+          "hidden": 8,
+          "length": 26
+        },
+        "decay": 0.0,
+        "exo_scale": 1.0,
+        "patience": 15
+      }
+    },
+    "T5-04": {
+      "model": "TCN",
+      "group": 0,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "epochs": 600,
+        "lr": 0.003,
+        "param": {
+          "hidden": 16,
+          "length": 13
+        },
+        "decay": 0.0,
+        "exo_scale": 1.0,
+        "patience": 15
+      }
+    },
+    "T5-05": {
+      "model": "Transformer",
+      "group": 0,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "decay": 0.01,
+        "epochs": 600,
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "param": {
+          "d_model": 16,
+          "length": 13
+        },
+        "patience": 30
+      }
+    },
+    "T5-06": {
+      "model": "DLinear",
+      "group": 0,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "param": {
+          "length": 26,
+          "kernel": 7
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 16,
+        "patience": 4,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true
+      }
+    },
+    "T5-07": {
+      "model": "PatchTST",
+      "group": 0,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "param": {
+          "length": 13
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 16,
+        "patience": 4,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true
+      }
+    },
+    "T5-08": {
+      "model": "iTransformer",
+      "group": 0,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "param": {
+          "length": 26
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 16,
+        "patience": 4,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true
+      }
+    },
+    "T5-09": {
+      "model": "Chronos-2",
+      "group": 0,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "context": 70,
+      "target": "level",
+      "cap_weeks": 0
+    },
+    "T5-10": {
+      "model": "ARIMAX",
+      "group": 1,
+      "input_mode": "raw",
+      "scale": 1.0
+    },
+    "T5-11": {
+      "model": "LSTM",
+      "group": 1,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "param": {
+          "length": 13,
+          "hidden": 8
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 12,
+        "patience": 3,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true,
+        "zero_output_init": true
+      }
+    },
+    "T5-12": {
+      "model": "BiLSTM",
+      "group": 1,
+      "input_mode": "raw",
+      "scale": 0.0625,
+      "training": {
+        "param": {
+          "length": 13,
+          "hidden": 8
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 12,
+        "patience": 3,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true,
+        "zero_output_init": true
+      }
+    },
+    "T5-13": {
+      "model": "TCN",
+      "group": 1,
+      "input_mode": "raw",
+      "scale": 0.5,
+      "training": {
+        "param": {
+          "length": 13,
+          "hidden": 16
+        },
+        "lr": 0.001,
+        "epochs": 200,
+        "decay": 0.0,
+        "exo_scale": 1.0,
+        "patience": 15
+      }
+    },
+    "T5-14": {
+      "model": "Transformer",
+      "group": 1,
+      "input_mode": "raw",
+      "scale": 0.9375,
+      "training": {
+        "param": {
+          "length": 8,
+          "d_model": 8
+        },
+        "price_anchor": "previous_price",
+        "exo_scale": 0.25,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 20,
+        "patience": 6,
+        "output_shrinkage": 0.7
+      }
+    },
+    "T5-15": {
+      "model": "DLinear",
+      "group": 1,
+      "input_mode": "raw",
+      "scale": 0.0625,
+      "training": {
+        "param": {
+          "length": 26,
+          "kernel": 7
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 16,
+        "patience": 4,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true
+      }
+    },
+    "T5-16": {
+      "model": "PatchTST",
+      "group": 1,
+      "input_mode": "raw",
+      "scale": 0.125,
+      "training": {
+        "param": {
+          "length": 13
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 16,
+        "patience": 4,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true
+      }
+    },
+    "T5-17": {
+      "model": "iTransformer",
+      "group": 1,
+      "input_mode": "raw",
+      "scale": 0.0625,
+      "training": {
+        "param": {
+          "length": 26
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 16,
+        "patience": 4,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true
+      }
+    },
+    "T5-18": {
+      "model": "Chronos-2",
+      "group": 1,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "context": 112,
+      "target": "level",
+      "cap_weeks": 0
+    },
+    "T5-19": {
+      "model": "ARIMAX",
+      "group": 2,
+      "input_mode": "raw",
+      "scale": 1.0
+    },
+    "T5-20": {
+      "model": "LSTM",
+      "group": 2,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "param": {
+          "length": 13,
+          "hidden": 8
+        },
+        "exo_scale": 0.4472135954999579,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 12,
+        "patience": 3,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true,
+        "zero_output_init": true
+      }
+    },
+    "T5-21": {
+      "model": "BiLSTM",
+      "group": 2,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "param": {
+          "length": 13,
+          "hidden": 8
+        },
+        "exo_scale": 0.4472135954999579,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 12,
+        "patience": 3,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true,
+        "zero_output_init": true
+      }
+    },
+    "T5-22": {
+      "model": "TCN",
+      "group": 2,
+      "input_mode": "raw",
+      "scale": 0.375,
+      "training": {
+        "decay": 0.01,
+        "epochs": 600,
+        "exo_scale": 0.25,
+        "lr": 0.003,
+        "param": {
+          "hidden": 8,
+          "length": 13
+        },
+        "patience": 30
+      }
+    },
+    "T5-23": {
+      "model": "Transformer",
+      "group": 2,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "param": {
+          "length": 8,
+          "d_model": 8
+        },
+        "price_anchor": "previous_price",
+        "exo_scale": 0.25,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 20,
+        "patience": 6
+      }
+    },
+    "T5-24": {
+      "model": "DLinear",
+      "group": 2,
+      "input_mode": "raw",
+      "scale": 0.0625,
+      "training": {
+        "param": {
+          "length": 26,
+          "kernel": 7
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 16,
+        "patience": 4,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true
+      }
+    },
+    "T5-25": {
+      "model": "PatchTST",
+      "group": 2,
+      "input_mode": "raw",
+      "scale": 0.0625,
+      "training": {
+        "param": {
+          "length": 13
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 16,
+        "patience": 4,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true
+      }
+    },
+    "T5-26": {
+      "model": "iTransformer",
+      "group": 2,
+      "input_mode": "raw",
+      "scale": 0.0625,
+      "training": {
+        "param": {
+          "length": 26
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 16,
+        "patience": 4,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true
+      }
+    },
+    "T5-27": {
+      "model": "Chronos-2",
+      "group": 2,
+      "input_mode": "fast",
+      "scale": 0.875,
+      "context": 112,
+      "target": "level",
+      "cap_weeks": 0
+    },
+    "T5-28": {
+      "model": "ARIMAX",
+      "group": 3,
+      "input_mode": "raw",
+      "scale": 1.0
+    },
+    "T5-29": {
+      "model": "LSTM",
+      "group": 3,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "param": {
+          "length": 13,
+          "hidden": 8
+        },
+        "exo_scale": 0.2773500981126146,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 12,
+        "patience": 3,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true,
+        "zero_output_init": true
+      }
+    },
+    "T5-30": {
+      "model": "BiLSTM",
+      "group": 3,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "param": {
+          "length": 13,
+          "hidden": 8
+        },
+        "exo_scale": 0.2773500981126146,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 12,
+        "patience": 3,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true,
+        "zero_output_init": true
+      }
+    },
+    "T5-31": {
+      "model": "TCN",
+      "group": 3,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "param": {
+          "length": 13,
+          "hidden": 8
+        },
+        "exo_scale": 0.2773500981126146,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 12,
+        "patience": 3,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true,
+        "zero_output_init": true
+      }
+    },
+    "T5-32": {
+      "model": "Transformer",
+      "group": 3,
+      "input_mode": "raw",
+      "scale": 1.0,
+      "training": {
+        "param": {
+          "length": 13,
+          "d_model": 8
+        },
+        "exo_scale": 0.2773500981126146,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 12,
+        "patience": 3,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true,
+        "zero_output_init": true
+      }
+    },
+    "T5-33": {
+      "model": "DLinear",
+      "group": 3,
+      "input_mode": "raw",
+      "scale": 0.0625,
+      "training": {
+        "param": {
+          "length": 26,
+          "kernel": 7
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 16,
+        "patience": 4,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true
+      }
+    },
+    "T5-34": {
+      "model": "PatchTST",
+      "group": 3,
+      "input_mode": "raw",
+      "scale": 0.125,
+      "training": {
+        "param": {
+          "length": 13
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 16,
+        "patience": 4,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true
+      }
+    },
+    "T5-35": {
+      "model": "iTransformer",
+      "group": 3,
+      "input_mode": "raw",
+      "scale": 0.0625,
+      "training": {
+        "param": {
+          "length": 26
+        },
+        "exo_scale": 1.0,
+        "lr": 0.003,
+        "decay": 0.01,
+        "epochs": 16,
+        "patience": 4,
+        "price_anchor": "previous_price",
+        "normalize_price_change": true
+      }
+    },
+    "T5-36": {
+      "model": "Chronos-2",
+      "group": 3,
+      "input_mode": "raw",
+      "scale": 0.6875,
+      "context": 16,
+      "target": "level",
+      "cap_weeks": 0
+    }
+  },
+  "combination": {
+    "price_order": [
+      1,
+      1,
+      1
+    ],
+    "residual_context": 64,
+    "parallel": {
+      "order": [
+        0,
+        0,
+        0
+      ],
+      "window": 0,
+      "context": 96,
+      "weight": 0.25
+    },
+    "full_parallel": {
+      "arimax": {
+        "order": [
+          0,
+          1,
+          1
+        ],
+        "window": 104
+      },
+      "context": 64,
+      "weight": 0.8167584962268903
+    },
+    "members": [
+      "T5-18",
+      "T5-13",
+      "T5-10"
+    ],
+    "weights": [
+      0.2358228830985475,
+      0.3004047927638752,
+      0.4637723241375773
+    ],
+    "hybrid": {
+      "order": [
+        1,
+        0,
+        1
+      ],
+      "window": 0,
+      "level_share": 1.0,
+      "change_scale": 0.25,
+      "base_weight": 1.0,
+      "inertia_weight": 0.0,
+      "chronos_context": 64,
+      "chronos_weight": 1.5
+    },
+    "price_parallel_weight": 0.5,
+    "min_weight": 0.05,
+    "weight_seed": 19
+  }
+}

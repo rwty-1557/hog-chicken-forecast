@@ -1,0 +1,4 @@
+# Preserve the distributed bytes for SHA256SUMS across operating systems.
+* -text
+*.xlsx binary
+*.safetensors binary

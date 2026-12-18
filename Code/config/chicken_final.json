@@ -1,0 +1,14 @@
+{
+  "order": [
+    1,
+    0,
+    1
+  ],
+  "window": 0,
+  "level_share": 1,
+  "change_scale": 0.25,
+  "base_weight": 1,
+  "inertia_weight": 0,
+  "chronos_context": 64,
+  "chronos_weight": 0.75
+}

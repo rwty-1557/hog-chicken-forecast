@@ -1,0 +1,29 @@
+{
+  "total_weeks": 288,
+  "test_start": 230,
+  "test_end_exclusive": 288,
+  "test_first_date": "2025-06-09",
+  "test_last_date": "2026-07-13",
+  "residual_start": 104,
+  "chronos_block_weeks": 16,
+  "chronos_batch_size": 128,
+  "chronos_threads": 2,
+  "arimax_gradient_limit": 0.0001,
+  "arimax_fit_attempts": [
+    [
+      "bfgs",
+      500,
+      false
+    ],
+    [
+      "lbfgs",
+      1000,
+      false
+    ],
+    [
+      "bfgs",
+      1000,
+      true
+    ]
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "seeds": [
+    20261101,
+    20261102,
+    20261103,
+    20261104,
+    20261105
+  ],
+  "pso": {
+    "lower": [
+      50,
+      0.5
+    ],
+    "upper": [
+      200,
+      10
+    ],
+    "population": 5,
+    "iterations": 5,
+    "phi1": 2.05,
+    "phi2": 2.05,
+    "velocity_fraction": 0.2
+  },
+  "pso_inner_points": 29,
+  "seed_origin_stride": 1009,
+  "seasonal_period": 52,
+  "rf_trees": 200,
+  "tabular_lag": 13,
+  "architecture": {
+    "dropout": 0.1,
+    "transformer_heads": 2,
+    "transformer_layers": 1,
+    "tcn_dilations": [
+      1,
+      2,
+      4
+    ],
+    "tcn_kernel": 3,
+    "attention_width": 8,
+    "patch_length": 4,
+    "patch_stride": 2
+  },
+  "common_order": [
+    1,
+    0,
+    1
+  ],
+  "bpnn": {
+    "seeds": [
+      11,
+      23,
+      37,
+      53,
+      71
+    ],
+    "length": 4,
+    "width": 8,
+    "epochs": 25,
+    "lr": 0.02
+  }
+}

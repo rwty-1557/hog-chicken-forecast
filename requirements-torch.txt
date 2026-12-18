@@ -1,0 +1,2 @@
+# Windows x86-64 CPU wheel from the PyTorch CPU index.
+torch==2.9.0+cpu

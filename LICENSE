@@ -1,0 +1,15 @@
+Project code and configuration
+==============================
+Provided for review and reproduction. This package does not grant a public
+redistribution license for project-authored code.
+
+Study data and results
+======================
+The weekly inputs and derived results are supplied for review. No blanket
+public redistribution license is included for these materials.
+
+Third-party assets
+==================
+The bundled Chronos-2 Small model is covered by Data/chronos2/LICENSE.
+The accompanying model card is Data/chronos2/README.md. Separately installed
+libraries retain their upstream licenses.

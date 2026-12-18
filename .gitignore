@@ -1,0 +1,10 @@
+/.venv/
+/outputs/
+/Data/chronos2/model.safetensors
+__pycache__/
+*.py[cod]
+*.zip
+.env
+Thumbs.db
+desktop.ini
+.DS_Store

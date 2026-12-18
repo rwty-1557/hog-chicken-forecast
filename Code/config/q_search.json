@@ -1,0 +1,90 @@
+{
+  "method": "Q-Learning",
+  "max_queries_per_run": 128,
+  "seeds": [
+    20261101,
+    20261102,
+    20261103,
+    20261104,
+    20261105,
+    20261106,
+    20261107,
+    20261108,
+    20261109,
+    20261110,
+    20261111,
+    20261112,
+    20261113,
+    20261114,
+    20261115,
+    20261116,
+    20261117,
+    20261118,
+    20261119,
+    20261120
+  ],
+  "validation": {
+    "start": 201,
+    "end_exclusive": 230,
+    "weeks": 29
+  },
+  "criterion": "Minimize validation RMSE, breaking ties in a fixed parameter order.",
+  "fixed": {
+    "arimax_order": [
+      1,
+      0,
+      1
+    ],
+    "change_scale": 0.25
+  },
+  "grid": {
+    "window": [
+      0,
+      52
+    ],
+    "level_share": [
+      0,
+      0.5,
+      1
+    ],
+    "base_weight": [
+      0.5,
+      1
+    ],
+    "inertia_weight": [
+      0,
+      0.375
+    ],
+    "chronos_context": [
+      64,
+      96
+    ],
+    "chronos_weight": [
+      -1.5,
+      -0.75,
+      0,
+      0.75,
+      1.5
+    ]
+  },
+  "valid_candidates": {
+    "chicken": 108,
+    "hog": 216
+  },
+  "reference_note": "The valid_candidates counts describe the reference run. In chicken, the level ARIMAX fit for window=52 failed the convergence checks at zero-based index 126. Validation excluded that entire window, leaving 108 candidates for window=0. Rebuilt counts can vary with the numerical environment.",
+  "filter": "Retain converged fits and merge equivalent contexts when the Chronos weight is zero.",
+  "ranking_files": {
+    "chicken": "chicken_rmse_ranking.csv",
+    "hog": "hog_rmse_ranking.csv"
+  },
+  "learning_rate": 0.25,
+  "discount_factor": 0.8,
+  "epsilon_initial": 0.6,
+  "epsilon_min": 0.1,
+  "query_cost": 0.0001,
+  "state": "Query progress, steps without improvement and current level-share interval.",
+  "actions": "Single-parameter moves, joint moves of level share or base weight with Chronos weight, and global exploration.",
+  "reward": "Relative reduction in best validation RMSE minus the cost of the queries.",
+  "stopping": "Stop when the query budget is exhausted or all valid candidates have been queried.",
+  "selection": "Select the best run by validation RMSE and freeze its parameters for the test period."
+}
