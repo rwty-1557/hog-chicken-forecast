@@ -64,3 +64,8 @@ Each number below is the two-digit suffix of an ID. Use `T4-` for hog futures an
 - [data_load.py](data_load.py) reads the weekly inputs. [runtime.json](config/runtime.json) defines the test dates and rolling forecast settings.
 - [Validation.py](Validation.py) rebuilds the rankings used by [Q_Learning.py](Q_Learning.py). See [q_search.json](config/q_search.json) for the validation interval and candidate grid.
 - [Evaluate.py](Evaluate.py) checks the weekly forecasts, metrics and paired tests. [export_tables.py](export_tables.py) writes the Excel workbook.
+
+
+## Explanations for T6-06 and T6-12
+
+[explainability.json](config/explainability.json) fixes the reference weeks, mask counts, local regression and bootstrap settings. [Explain.py](Explain.py) checks both markets against their 58-week forecasts. [Coalitions.py](Explainability/Coalitions.py) replays the fitted models, [Attribution.py](Explainability/Attribution.py) computes the three attribution methods and [Summary.py](Explainability/Summary.py) produces global and local results. See [Figures 04–07 and their numerical inputs](../Results/Explainability/README.md).

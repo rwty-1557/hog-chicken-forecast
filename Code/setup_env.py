@@ -38,13 +38,13 @@ def main():
     # an environment or fetching dependencies for the two-market smoke test.
     if not WEIGHTS.is_file():
         parser.error(
-            "Missing Data/chronos2/model.safetensors. Download hog-chicken-forecast-v1.0.0.zip "
+            "Missing Data/chronos2/model.safetensors. Download hog-chicken-forecast-v1.1.0.zip "
             "from Releases and run setup_env.cmd in the extracted package, or copy the weights "
             "to the same relative path in this checkout. See README.md."
         )
     with WEIGHTS.open("rb") as handle:
         if hashlib.file_digest(handle, "sha256").hexdigest() != WEIGHTS_SHA256:
-            parser.error("Unexpected Chronos-2 weights. Restore Data/chronos2/model.safetensors from the v1.0.0 release.")
+            parser.error("Unexpected Chronos-2 weights. Restore Data/chronos2/model.safetensors from the v1.1.0 release.")
 
     if ENV_DIR.is_symlink() or not ENV_DIR.resolve().is_relative_to(ROOT):
         parser.error(".venv must be inside the package.")

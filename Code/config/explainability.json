@@ -1,0 +1,29 @@
+{
+  "group_reference_indices": [
+    202,
+    207,
+    212,
+    217,
+    222,
+    227
+  ],
+  "channel_reference_indices": [
+    207,
+    222
+  ],
+  "arimax_reference_weeks": 52,
+  "sentiment_mask_seed": 37153,
+  "sentiment_pairs_by_size": [
+    8,
+    4,
+    4,
+    4
+  ],
+  "lime_bandwidth": 0.75,
+  "lime_ridge": 1e-06,
+  "block_weeks": 4,
+  "bootstrap_draws": 10000,
+  "bootstrap_seed": 271832,
+  "group_batch": 64,
+  "channel_batch": 72
+}

@@ -2,18 +2,19 @@
 
 [中文说明](README_CN.md) · [Model index](Code/README.md) · [Metrics](Results/metrics.csv) · [Weekly forecasts](Results/weekly.csv) · [DM tests](Results/dm.csv)
 
-This repository contains the forecasting code, inputs and numerical results for Tables 3–6. Each market has one proposed model and 50 comparators. Two ARIMA benchmarks appear in more than one table, so **104 table entries correspond to 102 unique configurations**. The evaluation uses 201 training weeks, 29 validation weeks and 58 test weeks per market. Figure generation and SHAP/LIME analyses are outside this package.
+This repository contains the forecasting code, inputs and numerical results for Tables 3–6. Each market has one proposed model and 50 comparators. Two ARIMA benchmarks appear in more than one table, so **104 table entries correspond to 102 unique configurations**. The evaluation uses 201 training weeks, 29 validation weeks and 58 test weeks per market. The [explanation tables and original Figures 04–07](Results/Explainability/README.md) cover group and channel contributions for both proposed models.
 
-**[Download the complete package · v1.0.0 · ZIP, 100.1 MiB](https://github.com/rwty-1557/hog-chicken-forecast/releases/download/v1.0.0/hog-chicken-forecast-v1.0.0.zip)** · [Release and checksum](https://github.com/rwty-1557/hog-chicken-forecast/releases/tag/v1.0.0)
+**[Download the complete package · v1.1.0 · ZIP, 100.9 MiB](https://github.com/rwty-1557/hog-chicken-forecast/releases/download/v1.1.0/hog-chicken-forecast-v1.1.0.zip)** · [Release and checksum](https://github.com/rwty-1557/hog-chicken-forecast/releases/tag/v1.1.0)
 
 | Goal | Where to start |
 | --- | --- |
 | Review the proposed model | [Main program](Code/Final_Predict.py) → [Residual forecast](Code/Components/Residual.py) → [ARIMAX](Code/Components/ARIMAX.py) and [Chronos-2](Code/Components/Chronos2.py) |
 | Find a comparator | [Table and row index](Code/README.md) · [Model dispatch](Code/Models.py) · [Frozen parameters](Code/config/) |
 | Check the reported values | [Reference results](Results/) · [Evaluation](Code/Evaluate.py) · [Workbook export](Code/export_tables.py) |
-| Run the models | Extract `hog-chicken-forecast-v1.0.0.zip` from the release and use its `setup_env.cmd`. This source package requires a Python environment. |
+| Explain the forecasts | [Entry point](Code/Explain.py) · [SHAP, LIME and Shapley regression](Code/Explainability/Attribution.py) · [Figures and tables](Results/Explainability/README.md) |
+| Run the models | Extract `hog-chicken-forecast-v1.1.0.zip` from the release and use its `setup_env.cmd`. This source package requires a Python environment. |
 
-**Weights.** GitHub's **Code → Download ZIP**, the automatic **Source code** archives and Git clones omit the Chronos-2 Small weights. To run from a checkout of v1.0.0, copy only `Data/chronos2/model.safetensors` from the extracted release to the same path in the checkout. The repository installer checks the file before installing dependencies. Keep each copy's own `SHA256SUMS`.
+**Weights.** GitHub's **Code → Download ZIP**, the automatic **Source code** archives and Git clones omit the Chronos-2 Small weights. To run from a checkout of v1.1.0, copy only `Data/chronos2/model.safetensors` from the extracted release to the same path in the checkout. The repository installer checks the file before installing dependencies. Keep each copy's own `SHA256SUMS`.
 
 ## Quick start
 
@@ -33,6 +34,14 @@ The last command runs all 102 configurations. One worker is the default. Use two
 
 On the reference machine, a fresh offline installation including checks took about 4 minutes with 211 MiB of wheels already downloaded. The virtual environment used 1.06 GB. Running both proposed models for 58 weeks each with one worker took about 37 seconds with a peak child-process working set of 556 MiB. These times exclude downloads and training the 100 comparators. If the package index times out, see the offline instructions below.
 
+## Explanations for Figures 04–07
+
+After setup, double-click `run_explain.cmd` to recompute the three attribution methods from stored model responses. To rebuild the responses from weekly inputs and the local weights, run `run_explain.cmd --target all --rebuild` in CMD. Both modes verify their results against the frozen tables. See [methods, input order and original figures](Results/Explainability/README.md).
+
+Use `--target hog` or `--target chicken` to select a market. Successful runs print `verified` and save results in `outputs/explainability/replay/` or `outputs/explainability/rebuilt/`. The [frozen explanation settings](Code/config/explainability.json) use the same Python dependencies as the forecasting package.
+
+The ARIMAX panels explain the unscaled weekly change for hog futures and the price level for chicken. Local Chronos-2 values already include the signed correction coefficient. The cases are the weeks of the largest absolute observed price changes in each market. The package includes the approved PNGs and numerical analysis. It does not regenerate the figure artwork.
+
 ## Directory and model map
 
 ```text
@@ -42,11 +51,14 @@ Code/
   Models.py           Routing from paper IDs to implementations
   Components/         ARIMAX, Chronos-2, residuals, features and training
   Predict/            Individual comparator algorithms
-  config/             Seven frozen model and runtime configurations
+  config/             Eight files for models, runtime and explanations
+  Explain.py          Reproduce Figures 04–07 numerically
+  Explainability/     Masked forecasts and attribution methods
   setup_env.py        Environment installation and smoke test
   Evaluate.py         Verification, DM tests and workbook export
 Data/                 Weekly data, sentiment, validation files, samples and model metadata
-Results/              Fixed reference results
+Results/              Fixed numerical results
+  Explainability/     Weekly, global and local attributions plus the four original PNGs
 outputs/              Generated by the programs
 ```
 
@@ -109,6 +121,7 @@ Each market has 288 weeks split into 201 training, 29 validation and 58 test wee
 | `hog_final.json`, `chicken_final.json` | order sets ARIMAX orders. window counts weeks, with 0 using the full history. level_share and change_scale control the level and difference branches. base_weight, inertia_weight and chronos_weight govern the three contributions. chronos_context specifies residual history length. |
 | `*_comparisons.json` | group is the highest included input group and input_mode selects feature transformations. scale multiplies the forecast change relative to last week. price_anchor set to previous_price centers predictions on last week's price, otherwise the training mean is used. output_shrinkage scales the network offset during inverse standardization and defaults to 1. cap_weeks sets the lookback for clipping predicted changes to the median absolute historical change. |
 | `training.json`, `runtime.json`, `q_search.json` | Seeds and training settings, test bounds and computation settings, validation bounds and search parameters, respectively. |
+| [`explainability.json`](Code/config/explainability.json) | Reference weeks, ARIMAX replacement span, sentiment mask design, local regression, block bootstrap and replay batch sizes. Keep these fixed to reproduce Figures 04–07. |
 
 Run the optional commands below in the activated environment. Selection writes separate outputs. Forecasting uses frozen parameters.
 
