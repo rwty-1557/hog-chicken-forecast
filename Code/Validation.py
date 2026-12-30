@@ -1,4 +1,4 @@
-"""Three-stage validation. Enumeration measures search gaps and never chooses a replacement."""
+"""Run Q-learning within each fixed order and compare orders by rolling validation loss."""
 import argparse
 import json
 import itertools
@@ -150,7 +150,9 @@ def order_search(market, order, data, folder, rebuild):
 # 3. Compare orders, select final topics and audit the learned settings
 # =====================================================================
 def run(market, rebuild=False):
-    # Each order competes on its Q-selected loss before news limiting.
+    # The shortlist combines training diagnostics and low-order alternatives.
+    # Order_Check.py reproduces that evidence. Each learning run takes the
+    # order as given. Compare stage 2 hybrid losses before the news bound.
     data = inputs(market)
     y = data['y']
     folder = output_root() / 'validation'

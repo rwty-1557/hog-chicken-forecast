@@ -98,6 +98,12 @@ Each number below is the two-digit suffix of an ID. Use `T5-` for chicken and `T
 
 [explainability.json](config/explainability.json) fixes the reference weeks, mask counts, local regression and bootstrap settings. [Explain.py](Explain.py) checks both markets against their 58-week forecasts. [Coalitions.py](Explainability/Coalitions.py) replays the fitted models, [Attribution.py](Explainability/Attribution.py) computes the three attribution methods and [Summary.py](Explainability/Summary.py) produces global and local results. See [Figures 04–07 and their numerical inputs](../Results/Explainability/README.md).
 
+## ARIMAX order comparison
+
+[Order_Check.py](Order_Check.py) reproduces [Appendix C](../Results/order_comparison.csv) with `python Code\Order_Check.py`. It uses the same training and validation inputs as [Validation.py](Validation.py). The first 201 observations supply the training screen. With d = 1, no drift and a lagged economic PC, try p and q from 0 to 3 under stationarity and invertibility constraints. A common effective sample of 200 observations makes the likelihood penalties comparable. The screen records all attempts, including rejected fits.
+
+The published shortlist in [q_search.json](config/q_search.json) includes the AIC and BIC minima plus low-order alternatives. Chicken adds (1,1,1) to the two distinct minima. Hog futures add (1,1,0) and (1,1,1) to the shared minimum. For these six cases, refit at each of the 29 expanding origins using the forecast specification in [ARIMAX.py](Predict/ARIMAX.py). Check roots and the first fit's standardized innovations after likelihood burn-in, with p + q degrees of freedom deducted in the Ljung–Box tests. Verify the 174 forecasts against the stored price responses.
+
 ## Three-stage selection
 
 Use `python Code\Validation.py --target all`. Set `--target chicken` or `--target hog` to restrict the run. Use `--rebuild` to regenerate the intermediate responses from weekly inputs and local weights. Both paths run the same learning code. The test file is not a search input.
@@ -118,17 +124,17 @@ The loss J is 0.8 times the mean absolute percentage error across all 29 weeks p
 
 Choose s from 0.25, 0.5, 0.75 and 1, c from 64 and 96 weeks, a preliminary mask and a slope multiplier from 0.25, 0.5, 0.75 and 1. The multiplier scales a historical 52-week slope bounded to [−1, 1]. Reward equals the first query's loss minus the current loss. Half of the possible combinations are queried per start in each market. Discard the provisional mask and multiplier after selecting s and c for each order.
 
-### 2. Order and correction rule
+### 2. Residual correction rule
 
-The actions assign eight binary topic indicators and one rule. Start with all topics under every rule. For subsequent masks sample an unvisited rule, then extract the final rule from its learned values. Reward is the benchmark loss minus J before news limiting. Compare the resulting greedy solutions across orders. The winning rule determines how to calculate the correction coefficient each week. There is no separate search over a constant β.
+The actions assign eight binary topic indicators and one rule. Start with all topics under every rule. For subsequent masks sample an unvisited rule, then extract the final rule from its learned values. Reward is the benchmark loss minus J before news limiting. After stage 2, the outer loop compares the uncapped hybrid losses of the candidate orders and carries the winning settings into stage 3. The order stays fixed within every Q-learning run. The winning rule determines how to calculate the correction coefficient each week. There is no separate search over a constant β.
 
 The rows of `coefficients` in [Search_Inputs.py](Search_Inputs.py) define the rule IDs. Rules 0–4 use the 52-week slope, 26-week slope, mean of 52/26/13-week slopes, exponential weighting and inverse squared price weighting. Rules 5–10 adjust for sign agreement, shock state, prediction direction, volatility, median absolute error and recent skill. Rule 11 uses a unit coefficient. Rule 7 averages the pooled slope with the same-direction slope if at least eight observations match, otherwise it uses the pooled slope. Every historical estimate ends before the forecast week.
 
 ### 3. Final topics and news bound
 
-Use mask 0 as a reference and 255 for all eight topics. For each validation week compute the absolute difference of these forecasts divided by the previous price. The median through that origin times the previous price bounds only the change relative to mask 0. No future target is required. Freeze the final ratio for testing.
+Compare the no-news forecast with the forecast using all eight topics. For each validation week compute the absolute difference of these forecasts divided by the previous price. The median through that origin times the previous price bounds only the change relative to the no-news forecast. No future target is required. Freeze the final ratio for testing.
 
-Search nonempty masks under the retained rule. A reduced set must improve both half-period means (14 and 15 weeks) and J relative to all topics and to every single omitted topic added back separately. Score an ineligible set above the all-topic loss by its absolute loss gap plus 1e−8. Reward is the all-topic loss minus this score. Replace an ineligible greedy output with all topics. The last comparison favors more topics on exact loss ties, then the smaller mask ID.
+Decide whether to include each topic under the retained rule. Each completed decision sequence specifies a nonempty subset. A reduced set must improve both half-period means (14 and 15 weeks) and J relative to all topics and to every single omitted topic added back separately. Score an ineligible set above the all-topic loss by its absolute loss gap plus 1e−8. Reward is the all-topic loss minus this score. Replace an ineligible greedy output with all topics. The last comparison favors more topics on exact loss ties, then the smaller mask ID.
 
 ### Audit outputs
 
