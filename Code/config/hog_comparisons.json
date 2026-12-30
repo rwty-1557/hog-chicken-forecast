@@ -2,20 +2,20 @@
   "univariate": {
     "Random Forest": {
       "depth": null,
-      "leaf": 2
+      "leaf": 1
     },
     "Ridge": {
       "lag": 13,
-      "alpha": 1
+      "alpha": 0.1
     },
     "SVR": {
       "C": 10,
-      "gamma": 0.01,
+      "gamma": 0.1,
       "epsilon": 0.05
     },
     "KELM": {
       "C": 200,
-      "theta": 10
+      "theta": 1
     },
     "PSOKELM": {
       "lag": 3
@@ -26,7 +26,12 @@
       "model": "ARIMA",
       "group": 0,
       "input_mode": "raw",
-      "scale": 1.0
+      "scale": 1.0,
+      "order": [
+        1,
+        1,
+        1
+      ]
     },
     "T4-02": {
       "model": "LSTM",
@@ -164,7 +169,12 @@
       "model": "ARIMAX",
       "group": 1,
       "input_mode": "smooth",
-      "scale": 1.0
+      "scale": 1.0,
+      "order": [
+        1,
+        0,
+        1
+      ]
     },
     "T4-11": {
       "model": "LSTM",
@@ -206,7 +216,7 @@
       "model": "TCN",
       "group": 1,
       "input_mode": "raw",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "param": {
           "length": 13,
@@ -224,7 +234,7 @@
       "model": "Transformer",
       "group": 1,
       "input_mode": "raw",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "param": {
           "length": 13,
@@ -242,7 +252,7 @@
       "model": "DLinear",
       "group": 1,
       "input_mode": "raw",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "param": {
           "length": 26,
@@ -261,7 +271,7 @@
       "model": "PatchTST",
       "group": 1,
       "input_mode": "raw",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "param": {
           "length": 13
@@ -279,7 +289,7 @@
       "model": "iTransformer",
       "group": 1,
       "input_mode": "timed",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "param": {
           "length": 26
@@ -306,7 +316,12 @@
       "model": "ARIMAX",
       "group": 2,
       "input_mode": "lag2",
-      "scale": 1.0
+      "scale": 1.0,
+      "order": [
+        1,
+        1,
+        1
+      ]
     },
     "T4-20": {
       "model": "LSTM",
@@ -348,7 +363,7 @@
       "model": "TCN",
       "group": 2,
       "input_mode": "raw",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "decay": 0.01,
         "epochs": 600,
@@ -365,7 +380,7 @@
       "model": "Transformer",
       "group": 2,
       "input_mode": "raw",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "param": {
           "length": 26,
@@ -382,7 +397,7 @@
       "model": "DLinear",
       "group": 2,
       "input_mode": "lag2",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "param": {
           "length": 26,
@@ -401,7 +416,7 @@
       "model": "PatchTST",
       "group": 2,
       "input_mode": "smooth",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "param": {
           "length": 13
@@ -419,7 +434,7 @@
       "model": "iTransformer",
       "group": 2,
       "input_mode": "compact",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "param": {
           "length": 26
@@ -437,8 +452,8 @@
       "model": "Chronos-2",
       "group": 2,
       "input_mode": "timed",
-      "scale": 0.0625,
-      "context": 112,
+      "scale": 1.0,
+      "context": 64,
       "target": "level",
       "cap_weeks": 0
     },
@@ -446,7 +461,12 @@
       "model": "ARIMAX",
       "group": 3,
       "input_mode": "smooth",
-      "scale": 1.0
+      "scale": 1.0,
+      "order": [
+        1,
+        0,
+        1
+      ]
     },
     "T4-29": {
       "model": "LSTM",
@@ -488,7 +508,7 @@
       "model": "TCN",
       "group": 3,
       "input_mode": "raw",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "decay": 0.01,
         "epochs": 600,
@@ -505,7 +525,7 @@
       "model": "Transformer",
       "group": 3,
       "input_mode": "raw",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "param": {
           "length": 13,
@@ -523,7 +543,7 @@
       "model": "DLinear",
       "group": 3,
       "input_mode": "compact",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "param": {
           "length": 26,
@@ -542,7 +562,7 @@
       "model": "PatchTST",
       "group": 3,
       "input_mode": "lag2",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "param": {
           "length": 13
@@ -560,7 +580,7 @@
       "model": "iTransformer",
       "group": 3,
       "input_mode": "smooth",
-      "scale": 0.0625,
+      "scale": 1.0,
       "training": {
         "param": {
           "length": 26
@@ -578,7 +598,7 @@
       "model": "Chronos-2",
       "group": 3,
       "input_mode": "lag2+fast+robust",
-      "scale": 0.5625,
+      "scale": 1.0,
       "context": 52,
       "target": "delta",
       "cap_weeks": 26
@@ -590,7 +610,7 @@
       1,
       1
     ],
-    "residual_context": 64,
+    "residual_context": 96,
     "parallel": {
       "order": [
         0,
@@ -599,7 +619,7 @@
       ],
       "window": 0,
       "context": 32,
-      "weight": 0.25
+      "weight": 0.5
     },
     "full_parallel": {
       "arimax": {
@@ -614,17 +634,285 @@
       "weight": 1.0
     },
     "members": [
+      "T3-08",
       "T4-18",
-      "T4-13",
-      "T4-17"
+      "T3-07"
     ],
     "weights": [
-      0.9,
       0.05,
+      0.9,
       0.05
     ],
-    "price_parallel_weight": 0.5,
+    "price_parallel_weight": 0.55,
     "min_weight": 0.05,
     "weight_seed": 19
+  },
+  "frozen": {
+    "T3-01": {
+      "arguments": {},
+      "scale": 1.0
+    },
+    "T3-02": {
+      "arguments": {},
+      "scale": 1.0
+    },
+    "T3-03": {
+      "arguments": {
+        "leaf": 1
+      },
+      "scale": 0.25
+    },
+    "T3-04": {
+      "arguments": {
+        "lag": 13,
+        "alpha": 0.1
+      },
+      "scale": 0.0625
+    },
+    "T3-06": {
+      "arguments": {
+        "length": 13
+      },
+      "scale": 0.125
+    },
+    "T3-07": {
+      "arguments": {
+        "C": 10,
+        "gamma": 0.1
+      },
+      "scale": 0.25
+    },
+    "T3-08": {
+      "arguments": {
+        "C": 200,
+        "theta": 1
+      },
+      "scale": 0.125
+    },
+    "T3-09": {
+      "arguments": {},
+      "scale": 0.1875
+    },
+    "T4-01": {
+      "arguments": {
+        "order": [
+          1,
+          1,
+          1
+        ]
+      },
+      "scale": 0.5625
+    },
+    "T4-02": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-03": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-04": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-05": {
+      "arguments": {},
+      "scale": 0.125
+    },
+    "T4-06": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-07": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-08": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-09": {
+      "arguments": {
+        "context": 64
+      },
+      "scale": 0.1875
+    },
+    "T4-10": {
+      "arguments": {
+        "order": [
+          1,
+          0,
+          1
+        ]
+      },
+      "scale": 0.625
+    },
+    "T4-11": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-12": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-13": {
+      "arguments": {},
+      "scale": 0.1875
+    },
+    "T4-14": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-15": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-16": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-17": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-18": {
+      "arguments": {
+        "context": 40
+      },
+      "scale": 1.0
+    },
+    "T4-19": {
+      "arguments": {
+        "order": [
+          1,
+          1,
+          1
+        ]
+      },
+      "scale": 0.5625
+    },
+    "T4-20": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-21": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-22": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-23": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-24": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-25": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-26": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-27": {
+      "arguments": {
+        "context": 64
+      },
+      "scale": 0.375
+    },
+    "T4-28": {
+      "arguments": {
+        "order": [
+          1,
+          0,
+          1
+        ]
+      },
+      "scale": 0.0625
+    },
+    "T4-29": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-30": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-31": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-32": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-33": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-34": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-35": {
+      "arguments": {},
+      "scale": 0.0625
+    },
+    "T4-36": {
+      "arguments": {
+        "context": 52
+      },
+      "scale": 0.5
+    },
+    "T6-01": {
+      "arguments": {
+        "weight": 0.55
+      },
+      "scale": 0.6875
+    },
+    "T6-02": {
+      "arguments": {
+        "weight": 0.5
+      },
+      "scale": 0.375
+    },
+    "T6-04": {
+      "arguments": {
+        "context": 96
+      },
+      "scale": 0.625
+    },
+    "T6-05": {
+      "arguments": {
+        "context": 96
+      },
+      "scale": 0.5
+    },
+    "T6-13": {
+      "arguments": {
+        "weight": 1.0
+      },
+      "scale": 0.0625
+    },
+    "T6-03": {
+      "arguments": {
+        "members": [
+          "T3-08",
+          "T4-18",
+          "T3-07"
+        ],
+        "weights": [
+          0.05,
+          0.9,
+          0.05
+        ]
+      },
+      "scale": 1.0
+    }
   }
 }

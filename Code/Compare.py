@@ -24,14 +24,14 @@ def compute(key, smoke):
 # 2. Select unique configurations for the requested tables
 # ========================================================
 def select(args):
-    for key, (market, name) in MODELS.items():
+    for key, (market, name) in sorted(MODELS.items(), key=lambda item: item[1][0]):
         if args.target not in ("all", market):
             continue
         if args.row and key not in args.row:
             continue
-        # Table 3 reuses T4-01 and T5-01. Each ID is yielded only once,
+        # Table 3 reuses T5-01 and T4-01. Each ID is yielded only once,
         # even when its univariate and grouped tables are selected together.
-        tables = {int(key[1])}
+        tables = {{"4": 5, "5": 4}.get(key[1], int(key[1]))}
         if key in ("T4-01", "T5-01"):
             tables.add(3)
         if args.table and tables.isdisjoint(args.table):
@@ -43,8 +43,8 @@ def select(args):
 # 3. Command-line options and interactive selection
 # =================================================
 # Run these examples from the project root.
-#   python Code/Compare.py --table 3 --target hog --list
-#   python Code/Compare.py --row T4-25 T5-07 --smoke --jobs 2
+#   python Code/Compare.py --table 3 --target chicken --list
+#   python Code/Compare.py --row T5-07 T4-25 --smoke --jobs 2
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=(*NAMES, "all"), default="all")
@@ -55,13 +55,13 @@ def main():
     parser.add_argument("--smoke", action="store_true", help="First two weeks for each selected row.")
     args = parser.parse_args()
     if len(sys.argv) == 1 and sys.stdin.isatty():
-        selection = input("1. Hog (51)  2. Chicken (51)  3. Both (102)  4. Row IDs: ").strip()
+        selection = input("1. Chicken (51)  2. Hog (51)  3. Both (102)  4. Row IDs: ").strip()
         if selection == "4":
-            args.row = input("IDs separated by spaces, e.g. T4-01 T5-01: ").upper().split()
+            args.row = input("IDs separated by spaces, e.g. T5-01 T4-01: ").upper().split()
             if not args.row:
                 parser.error("Please specify an ID.")
         elif selection in ("1", "2", "3"):
-            args.target = {"1": "hog", "2": "chicken", "3": "all"}[selection]
+            args.target = {"1": "chicken", "2": "hog", "3": "all"}[selection]
         else:
             parser.error("Choose 1, 2, 3 or 4.")
     unknown = set(args.row or []) - MODELS.keys()

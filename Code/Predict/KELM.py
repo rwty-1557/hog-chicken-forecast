@@ -1,10 +1,37 @@
-"""Kernel extreme learning machine with history-only min-max scaling."""
+"""KELM on lagged prices, refitted at each forecast origin.
+
+Rows: T3-08, T3-17.
+Run from the project root: python Code/Predict/KELM.py --row T3-08 --smoke
+"""
+from pathlib import Path
+import sys
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from settings import START, read
 import numpy as np
+import pandas as pd
 from scipy.linalg import cho_factor, cho_solve
 
 
+# ====================================
+# 1. Row selection and frozen settings
+# ====================================
+ROWS = ('T3-08', 'T3-17')
+TRAINING = read("training.json")
+
+
+# ==========================================
+# 2. Build lag windows before kernel fitting
+# ==========================================
+def lag_matrix(y, lag):
+    series = pd.Series(y)
+    # At origin t the columns run from y[t-1] back to y[t-lag].
+    return np.column_stack([series.shift(i).to_numpy() for i in range(1, lag + 1)])
+
 # =================================================
-# 1. Pairwise distances for the radial basis kernel
+# 3. Pairwise distances for the radial basis kernel
 # =================================================
 def squared_distance(a, b):
     """Compute pairwise squared Euclidean distances."""
@@ -12,7 +39,7 @@ def squared_distance(a, b):
 
 
 # ==============================================
-# 2. Training-window scaling and kernel solution
+# 4. Training-window scaling and kernel solution
 # ==============================================
 class KernelWindow:
     """Scale each historical window to [-1, 1] and cache RBF distances. Theta divides squared distance."""
@@ -55,10 +82,32 @@ class KernelWindow:
 
 
 # ===========================================================
-# 3. Single-week forecast with the selected kernel parameters
+# 5. Single-week forecast with the selected kernel parameters
 # ===========================================================
 def point(x, y, t, lag, params, seed, training):
     # Both the fixed KELM and PSOKELM call this fit after choosing C and theta.
     window = KernelWindow(x[lag:t], y[lag:t])
     distance = window.test_distance(x[t:t+1])
     return float(window.output(distance, params["C"], params["theta"])[0][0])
+
+
+# ============================================================
+# 6. Repeat the fit with all available prices before each week
+# ============================================================
+def forecast(key, data, params, end, cache):
+    y = data["y"]
+    spec = params["univariate"]["KELM"]
+    lag = spec.get("lag", TRAINING["tabular_lag"])
+    x = lag_matrix(y, lag)
+    paths = {}
+    for seed in (0,):
+        def one_week(t):
+            return point(x, y, t, lag, spec, seed, TRAINING)
+        values = [cache(f"seed_{seed}", str(t), lambda: one_week(t))
+                  for t in range(START, end)]
+        paths[seed] = np.asarray(values)
+    return paths
+
+if __name__ == "__main__":
+    from Execution import run_single
+    run_single(ROWS, forecast)

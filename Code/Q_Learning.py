@@ -1,144 +1,131 @@
-"""Search the validation grid and compare the selected parameters with the frozen model."""
-import argparse
-from settings import NAMES, RAW, output_root, read
+"""Topic decisions with a terminal choice of correction rule or a fixed rule."""
+from settings import read
+from collections import defaultdict
 import numpy as np
-import pandas as pd
-from checkpoints import save_json
 
-# ===================================================
-# 1. Candidate coordinates and fixed model parameters
-# ===================================================
-# The column order defines the action indices below and the tie-breaking order.
-KEYS = ['window', 'level_share', 'base_weight', 'inertia_weight', 'chronos_context', 'chronos_weight']
-
-
-def parameters(row, cfg):
-    out = {'order': cfg['fixed']['arimax_order'], 'change_scale': cfg['fixed']['change_scale']}
-    for key in KEYS:
-        out[key] = int(row[key]) if key in ['window', 'chronos_context'] else float(row[key])
-    return out
+CONFIG = read('q_search.json')
+RATE, DISCOUNT, BUDGET = (CONFIG['rate'], CONFIG['discount'], CONFIG['budget'])
+start, stop = (CONFIG['epsilon_initial'], CONFIG['epsilon_end'])
+weight = CONFIG['weight']
+strategies = ['fixed']
+folds = np.arange(9)[None, :] + 5 * np.arange(5)[:, None]
 
 
-# ===========================================
-# 2. One seeded search over validation losses
-# ===========================================
-def search(f, seed, cfg):
+# ======================================================
+# 1. Search the nonempty topic masks and available rules
+# ======================================================
+def episode_search(tag, seed, base, reward_record, strategies=strategies, budget=BUDGET, return_rule=False):
+    """Choose a topic mask with an optional terminal rule and return its query trace."""
     rng = np.random.default_rng(seed)
-    # Each row in C is a parameter vector. A query looks up its precomputed RMSE.
-    C = f[KEYS].to_numpy(float)
-    loss = f.RMSE.to_numpy(float)
-    budget = cfg['max_queries_per_run']
-    n = len(f)
-    q = np.zeros((27, 9))
+    order = rng.permutation(8).tolist()
+    n = len(strategies)
+    Q = defaultdict(float)
     seen = set()
-    trace = []
-    best = int(rng.integers(n))
-    scale = float(loss[best])
-    stall = 0
+    taken = defaultdict(set)
+    log = []
+    history = []
+    remaining = {}
 
-    # Three bins each for budget use, stalled queries and level share give 27 states.
-    def state():
-        return (min(2, int(3 * len(seen) / budget)) * 3 + min(2, stall // 3)) * 3 + int(np.searchsorted([0, 0.5, 1], C[best, 1]))
+    def path_for(k, j):
+        st = 0
+        seq = []
+        for t, i in enumerate(order):
+            a = k >> i & 1
+            seq.append(((t, st), a))
+            st |= a << i
+        return seq + [((8, st), j)]
 
-    # Track the best candidate so far and normalize its gain by the initial loss.
-    def query(i, action):
-        nonlocal best, stall
-        old = loss[best]
-        seen.add(int(i))
-        if (loss[i], tuple(C[i])) < (loss[best], tuple(C[best])):
-            best = int(i)
-            stall = 0
-        else:
-            stall += 1
-        trace.append(dict(query=len(seen), candidate=int(i), action=action, best_validation_RMSE=float(loss[best])))
-        return float((old - loss[best]) / max(scale, 1e-12))
+    def update(seq, score):
+        # Backward Q-learning replay. Only observed actions have valid continuation values.
+        target = score
+        for st, action in reversed(seq):
+            taken[st].add(action)
+            Q[st, action] += RATE * (target - Q[st, action])
+            target = DISCOUNT * max((Q[st, a] for a in taken[st]))
 
-    # The initial random candidate counts toward the query budget.
-    query(best, -1)
+    def available(depth, mask):
+        key = (depth, mask)
+        if key not in remaining:
+            remaining[key] = ((1 << 8 - depth) - int(mask == 0)) * n
+        return remaining[key]>0
 
-    # =====================================
-    # 3. Local moves and global exploration
-    # =====================================
-    while len(seen) < min(budget, n):
-        options = {}
-        # Actions 0-5 change one coordinate while holding the other five fixed.
-        for j in range(6):
-            mask = np.ones(n, dtype=bool)
-            for k in range(6):
-                if k != j:
-                    mask &= C[:, k] == C[best, k]
-            ids = [i for i in np.flatnonzero(mask) if i not in seen]
-            if ids:
-                options[j] = np.array(ids, dtype=int)
-        # Actions 6 and 7 vary the correction weight together with level share
-        # or base weight. Action 8 below can reach any unseen candidate.
-        for action, dims in [(6, (1, 5)), (7, (2, 5))]:
-            mask = np.ones(n, dtype=bool)
-            for k in range(6):
-                if k not in dims:
-                    mask &= C[:, k] == C[best, k]
-            ids = [i for i in np.flatnonzero(mask) if i not in seen]
-            if ids:
-                options[action] = np.array(ids, dtype=int)
-        options[8] = np.array(sorted(set(range(n)) - seen))
-        actions = sorted(options)
-        s = state()
-
-        # Explore less often as the budget runs down. Resolve tied Q values by seed.
-        epsilon = max(cfg['epsilon_min'], cfg['epsilon_initial'] * (1 - len(seen) / budget))
-        if rng.random() < epsilon:
-            action = int(rng.choice(actions))
-        else:
-            highest = max(q[s, b] for b in actions)
-            action = int(rng.choice([a for a in actions if np.isclose(q[s, a], highest)]))
-        ids = options[action].copy()
-        rng.shuffle(ids)
-        # Query at most four global or eight local candidates without exceeding the budget.
-        ids = ids[:min(4 if action == 8 else 8, budget - len(seen))]
-        # Subtract the cost of every queried candidate before the temporal-difference update.
-        reward = sum((query(int(i), action) for i in ids)) - cfg['query_cost'] * len(ids)
-        q[s, action] += cfg['learning_rate'] * (reward + cfg['discount_factor'] * q[state()].max() - q[s, action])
-    return (best, trace, q)
-
-
-# ===============================================================
-# 4. Run independent seeds and compare with the frozen parameters
-# ===============================================================
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rebuilt", action="store_true", help="Read outputs/validation instead.")
-    args = parser.parse_args()
-    cfg = read("q_search.json")
-    out = output_root() / "selection"
-    # Use supplied validation scores by default. The --rebuilt flag reads fresh scores.
-    source = (output_root() if args.rebuilt else RAW) / "validation"
-    selected, runs = {}, []
-    for market in NAMES:
-        grid = pd.read_csv(source / cfg["ranking_files"][market], float_precision="round_trip")
-        # Sorting by coordinates stabilizes candidate indices across ranking files.
-        grid = grid.sort_values(KEYS, kind="stable").reset_index(drop=True)
-        if grid.empty or not np.isfinite(grid[KEYS + ["RMSE"]]).all().all():
-            raise ValueError(f"Invalid {market} validation scores")
-        choices = []
-        for seed in cfg["seeds"]:
-            index, trace, q = search(grid, seed, cfg)
-            row = grid.iloc[index]
-            choices.append((row.RMSE, tuple(row[KEYS]), index))
-            runs.append(dict(market=market, seed=seed, queries=len(trace),
-                             validation_RMSE=row.RMSE, **parameters(row, cfg)))
-            save_json(out / market / f"{seed}.json", dict(trace=trace, q=q.tolist()))
-
-        # Choose by validation RMSE, then by the parameter tuple. Report the result
-        # without changing the JSON files used for test forecasts.
-        rmse, _, best = min(choices)
-        params = parameters(grid.iloc[best], cfg)
-        match = params == read(market + "_final.json")
-        selected[market] = dict(parameters=params, validation_RMSE=rmse, matches_final=match)
-        print(market, f"validation RMSE={rmse:.8f}, matches final={match}")
-    pd.DataFrame(runs).to_csv(out / "runs.csv", index=False, encoding="utf-8-sig")
-    save_json(out / "selected.json", selected)
-    print(out)
+    def choose(ep):
+        # Explore untried branches and then use epsilon-greedy Q-values.
+        eps = start + (stop - start) * ep / budget
+        mask = 0
+        for depth, i in enumerate(order):
+            st = (depth, mask)
+            options = [a for a in (0, 1) if available(depth + 1, mask | a << i)]
+            fresh = [a for a in options if a not in taken[st]]
+            if fresh:
+                a = int(rng.choice(fresh))
+            elif rng.random()<eps:a=int(rng.choice(options))
+            else:a=max(options,key=lambda a:Q[st,a])
+            mask |= a << i
+        options = [j for j in range(n) if (mask, j) not in seen]
+        return (mask, int(rng.choice(options)))
+    for ep in range(budget):
+        # Start at all topics with each candidate policy as a common reference.
+        k, j = (255, ep) if ep < n else choose(ep)
+        assert k > 0 and (k, j) not in seen
+        seq = path_for(k, j)
+        seen.add((k, j))
+        for state, action in seq:
+            available(*state)
+            remaining[state] -= 1
+            assert remaining[state] >= 0
+        value, ape = reward_record(tag, k, j)
+        gain = base - value
+        history.append((seq, gain))
+        update(seq, gain)
+        for _ in range(2):
+            update(*history[int(rng.integers(len(history)))])
+        log.append((tag, seed, ep + 1, k, j, strategies[j], value, ape, gain, Q[(0, 0), seq[0][1]]))
+    mask = 0
+    # Extract the greedy policy, not the single largest observed reward.
+    for depth, i in enumerate(order):
+        st = (depth, mask)
+        a = max(sorted(taken[st]), key=lambda a: Q[st, a])
+        mask |= a << i
+    st = (8, mask)
+    j = max(sorted(taken[st]), key=lambda a: Q[st, a])
+    assert (mask, j) in seen
+    v, mape = reward_record(tag, mask, j)
+    return ((mask, j) if return_rule else mask, log)
 
 
-if __name__ == "__main__":
-    main()
+# =============================================================
+# 2. Apply the news bound and validate proposed topic deletions
+# =============================================================
+def select(tag, f, prev, y):
+    """Gate deletions on both chronological halves and each single-topic add-back."""
+    assert f.shape == (256, 29)
+    shift = abs(f[255] - f[0]) / prev
+    # A current shift needs only the two available forecasts and last week's price.
+    m = prev * np.array([np.median(shift[:i + 1]) for i in range(29)])
+    errors = abs(f[0] + np.clip(f - f[0], -m, m) - y) * 100 / y
+    windows = errors[:, folds].mean(2)
+    L = weight * errors.mean(1) + (1 - weight) * np.sort(windows, axis=1)[:, -2:].mean(1)
+    M = errors.mean(1)
+    g = errors[255] - errors
+    H = np.stack([g[:, :14].mean(1), g[:, 14:].mean(1)], 1)
+    valid = (H.min(1) > 0) & (L < L[255])
+    valid[255] = True
+    # Require the same three improvements against each single-topic add-back.
+    valid[0] = False  # Mask zero is reserved for computing the news bound.
+    keep = valid.copy()
+    for k in range(1, 255):
+        for i in range(8):
+            if not k & 1 << i:
+                other = k | 1 << i
+                keep[k] &= bool((H[k] > H[other]).all() and L[k] < L[other])
+    score = np.where(keep, L, L[255] + abs(L - L[255]) + 1e-08)
+
+    def reward_record(tag, k, action):
+        return (score[k], M[k])
+    wins = []
+    for seed in CONFIG['seeds']:
+        k, steps = episode_search(tag, seed, L[255], reward_record)
+        wins.append(k if keep[k] else 255)
+    best = min(wins, key=lambda k: (score[k], -k.bit_count(), k))
+    return (best, float(np.median(shift)), wins, L, keep)

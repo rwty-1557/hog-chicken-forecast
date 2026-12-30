@@ -16,7 +16,7 @@ ENV_DIR = ROOT / ".venv"
 REQUIRED_PYTHON = (3, 13)
 WEIGHTS = ROOT / "Data/chronos2/model.safetensors"
 WEIGHTS_SHA256 = "492290ae82bb89f9769e3479ce90b3179de1f33e600c34daa0352531538b23cd"
-TORCH_FILE = ROOT / "requirements-torch.txt"
+REQUIREMENTS = ROOT / "requirements.txt"
 TORCH_INDEX = "https://download.pytorch.org/whl/cpu"
 PYTHON_DOWNLOAD = "https://www.python.org/downloads/release/python-3133/"
 
@@ -31,20 +31,24 @@ def main():
     args = parser.parse_args()
     if sys.version_info[:2] != REQUIRED_PYTHON or struct.calcsize("P") != 8:
         parser.error(f"Install 64-bit Python 3.13 (reference: 3.13.3): {PYTHON_DOWNLOAD}")
+    # Use one lock file for the CPU wheel and the complete environment.
+    pins = [line.strip() for line in REQUIREMENTS.read_text(encoding="utf-8-sig").splitlines()
+            if line.strip().startswith("torch==")]
+    if len(pins) != 1 or not pins[0].endswith("+cpu"):
+        parser.error("Expected exactly one torch==VERSION+cpu entry in requirements.txt.")
     if args.wheelhouse and not args.wheelhouse.is_dir():
         parser.error("The wheelhouse directory does not exist.")
 
-    # GitHub source archives omit the large weights. Check them before creating
+    # Check local weights before creating
     # an environment or fetching dependencies for the two-market smoke test.
     if not WEIGHTS.is_file():
         parser.error(
-            "Missing Data/chronos2/model.safetensors. Download hog-chicken-forecast-v1.1.0.zip "
-            "from Releases and run setup_env.cmd in the extracted package, or copy the weights "
-            "to the same relative path in this checkout. See README.md."
+            "Missing Data/chronos2/model.safetensors. Restore the weights from the full package. "
+            "See README.md."
         )
     with WEIGHTS.open("rb") as handle:
         if hashlib.file_digest(handle, "sha256").hexdigest() != WEIGHTS_SHA256:
-            parser.error("Unexpected Chronos-2 weights. Restore Data/chronos2/model.safetensors from the v1.1.0 release.")
+            parser.error("Unexpected Chronos-2 weights. Restore Data/chronos2/model.safetensors from the full package.")
 
     if ENV_DIR.is_symlink() or not ENV_DIR.resolve().is_relative_to(ROOT):
         parser.error(".venv must be inside the package.")
@@ -74,9 +78,9 @@ def main():
     print("Installing CPU PyTorch...", flush=True)
     try:
         # Install the CPU build first. The second pass resolves its pinned dependencies.
-        subprocess.run([*pip, "install", "--no-deps", *torch_source, "-r", str(TORCH_FILE)], check=True)
+        subprocess.run([*pip, "install", "--no-deps", *torch_source, pins[0]], check=True)
         print("Installing locked dependencies...", flush=True)
-        subprocess.run([*pip, "install", *wheels, "-r", "requirements.txt"], cwd=ROOT, check=True)
+        subprocess.run([*pip, "install", *wheels, "-r", str(REQUIREMENTS)], cwd=ROOT, check=True)
         subprocess.run([*pip, "check"], check=True)
     except subprocess.CalledProcessError as exc:
         hint = (
@@ -93,8 +97,11 @@ def main():
         subprocess.run([str(python), "-B", "-X", "utf8", str(ROOT / "Code" / name), *arguments],
                        cwd=ROOT, check=True)
 
-    # Evaluate.py first reads Results/weekly.csv. The smoke run then starts from
+    # First verify the weekly inputs. Evaluate.py reads Results/weekly.csv.
+    # The smoke run then starts from
     # the market inputs and checks four new predictions against those records.
+    print("Verifying the six model input files...", flush=True)
+    run_script("../datacreate.py")
     print("Recomputing reference metrics and DM tests from the supplied forecasts...", flush=True)
     run_script("Evaluate.py")
     print("Testing two forecast weeks per market. Fitting the historical base may take a few minutes.",

@@ -1,6 +1,7 @@
 """Verify the supplied weekly results or evaluate freshly computed paper rows."""
 import argparse
 import hashlib
+from pathlib import Path
 from settings import ROOT, NAMES, RESULTS, START, END, RUNTIME, data_dir, score, output_root
 from data_load import load
 from Models import MODELS
@@ -64,9 +65,9 @@ def evaluate(frame, data):
 # ================================================
 # 3. File integrity and two-week prediction checks
 # ================================================
-def verify_files():
+def verify_files(manifest):
     """Check the distributed files, leaving local outputs and operating-system files alone."""
-    for line in (ROOT / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+    for line in manifest.read_text(encoding="utf-8-sig").splitlines():
         expected, name = line.split("  ", 1)
         path = (ROOT / name).resolve()
         if not path.is_relative_to(ROOT) or not path.is_file():
@@ -78,22 +79,24 @@ def verify_files():
     print("All listed file hashes match.")
 
 
-# Smoke forecasts use the first two test dates, with one path per proposed model.
-def verify_smoke(weekly):
-    """Compare the two forecast weeks for each proposed model with the reference."""
-    for market, key in PROPOSED.items():
+# Match each smoke path against its own seed and date.
+def verify_smoke(weekly, selected=None):
+    """Check proposed rows by default or an explicit list of two-week runs."""
+    for key in dict.fromkeys(selected or PROPOSED.values()):
+        market = MODELS[key][0]
         path = output_root() / "smoke" / (key + ".csv")
         if not path.is_file():
-            raise SystemExit("Run Final_Predict.py --target all --smoke before --smoke verification.")
-        sample = read_csv(path).sort_values("date")
-        ref = weekly[weekly.row_id == key].sort_values("date").head(2)
+            raise SystemExit(f"Missing {key}. Run python Code/Compare.py --row {key} --smoke first.")
+        sample = read_csv(path).sort_values(["seed", "date"])
+        ref = weekly[weekly.row_id == key].sort_values(["seed", "date"]).groupby("seed").head(2)
         for column in ("row_id", "seed", "date"):
             np.testing.assert_array_equal(sample[column], ref[column], err_msg=key)
+        largest = float(np.max(np.abs(sample.forecast.to_numpy() - ref.forecast.to_numpy())))
         for column in ("actual", "previous", "forecast"):
             atol = 1e-4 if column == "forecast" else 1e-9
             np.testing.assert_allclose(sample[column], ref[column], atol=atol, rtol=0,
                                        equal_nan=False, err_msg=f"{key} {column}")
-        print(f"{key} {market}: both smoke-test forecasts match the reference.")
+        print(f"{key} {market}: {len(sample)} values verified, max forecast difference {largest:.3g}")
 
 
 # =====================================
@@ -106,13 +109,19 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--smoke", action="store_true", help="Check the two-week proposed forecasts.")
     mode.add_argument("--computed", action="store_true", help="Read full-length rows in outputs/forecasts.")
-    parser.add_argument("--hashes", action="store_true", help="Also check distributed files.")
+    parser.add_argument("--row", nargs="+", type=str.upper, metavar="ID",
+                        help="With --smoke, verify only the specified model rows.")
+    parser.add_argument("--hashes", type=Path, metavar="FILE", help="Check files against an external SHA-256 manifest.")
     parser.add_argument("--xlsx", action="store_true", help="Export all verified Tables 3-6 to Excel.")
     args = parser.parse_args()
+    if args.row and (not args.smoke or set(args.row) - MODELS.keys()):
+        parser.error("--row requires --smoke and valid paper IDs. Use Compare.py --list.")
     if args.xlsx and args.smoke:
         parser.error("Tables require full-length forecasts.")
     if args.hashes:
-        verify_files()
+        if not args.hashes.is_file():
+            parser.error("Specify a valid manifest file with --hashes FILE.")
+        verify_files(args.hashes)
     forecasts = output_root() / "forecasts"
     # A smoke run leaves no full-length row files. Skip an empty computed check
     # without creating a report that could be mistaken for a successful comparison.
@@ -131,7 +140,7 @@ def main():
     if set(expected.index) != set(MODELS) - set(PROPOSED.values()):
         raise ValueError("Unexpected DM comparison IDs")
     if args.smoke:
-        verify_smoke(weekly)
+        verify_smoke(weekly, args.row)
         return
     if set(metrics.index[metrics.ir_pct.isna()]) != set(PROPOSED.values()):
         raise ValueError("Only the proposed rows should have blank IR values.")

@@ -1,159 +1,197 @@
-# 生猪期货与鸡价周度预测
+# 鸡价与生猪期货价格周度预测复现指南
 
-[English](README.md) · [模型与行号索引](Code/README.md) · [指标表](Results/metrics.csv) · [逐周预测](Results/weekly.csv) · [DM 检验](Results/dm.csv)
+[下载完整复现包（含模型权重）](https://github.com/rwty-1557/hog-chicken-forecast/releases/download/v2.0.0/chicken-hog-forecast-v2.0.0.zip) · [English](README.md) · [模型编号与源码](Code/README.md) · [数据字典](Data/README.md) · [结果表](Results/metrics.csv) · [可解释性图件](Results/Explainability/Figures/)
 
-本仓库提供论文表 3–6 的预测代码、模型输入和数值结果。每个市场包含 1 个主模型和 50 个对照配置。两个 ARIMA 基准各复用一次，因此 **104 个表格行次对应 102 个唯一配置**。每个市场按时间顺序划分为 201 周训练、29 周验证和 58 周测试。[可解释性结果与图 04–07 原图](Results/Explainability/README.md)给出两市场主模型的组级和通道级贡献。
+本项目利用每个预测时点已经获得的信息，逐周预测下一周的鸡价和生猪期货价格。完整包提供原始新闻、周度指标、模型输入、预测程序、Chronos-2 Small 权重，以及论文表 3–6 和可解释性分析的参考结果。
 
-**[下载完整程序包 · v1.1.0 · ZIP，100.9 MiB](https://github.com/rwty-1557/hog-chicken-forecast/releases/download/v1.1.0/hog-chicken-forecast-v1.1.0.zip)** · [版本说明与校验值](https://github.com/rwty-1557/hog-chicken-forecast/releases/tag/v1.1.0)
+**只看结果，无须安装。** 打开 [metrics.csv](Results/metrics.csv)，按 `row_id` 查找鸡价 `T6-12`、生猪期货 `T6-06`。要查看某一周的实际价格和预测价格，可在 [weekly.csv](Results/weekly.csv) 中按相同编号及日期筛选。
 
-| 目的 | 入口 |
-| --- | --- |
-| 阅读主模型 | [主程序](Code/Final_Predict.py) → [残差预测](Code/Components/Residual.py) → [ARIMAX](Code/Components/ARIMAX.py) 与 [Chronos-2](Code/Components/Chronos2.py) |
-| 查找对照模型 | [表格行号与算法索引](Code/README.md) · [调用关系](Code/Models.py) · [冻结参数](Code/config/) |
-| 核对数值 | [参照结果](Results/) · [指标与检验](Code/Evaluate.py) · [表格导出](Code/export_tables.py) |
-| 复算解释 | [运行入口](Code/Explain.py) · [SHAP、LIME 与 Shapley 回归](Code/Explainability/Attribution.py) · [图表索引](Results/Explainability/README.md) |
-| 运行程序 | 下载并解压 `hog-chicken-forecast-v1.1.0.zip`，使用其中的 `setup_env.cmd`。源码包需要安装 Python 和依赖。 |
+**运行模型请先确认下载内容。** 完整附件名为 `chicken-hog-forecast-v2.0.0.zip`，解压后进入 `chicken_hog_forecast_all_models_source`。GitHub 仓库和自动生成的 Source code 压缩包不含模型权重。若已下载仓库源码，可从同版本完整附件中取出 `Data/chronos2/model.safetensors`，按相同路径放回。完整附件含权重，首次安装 Python 依赖仍需联网或自备离线安装包。
 
-**关于权重**　通过 GitHub 的 **Code → Download ZIP**、自动生成的 **Source code** 或 Git 克隆得到的仓库副本均不含 Chronos-2 Small 权重。若想在 v1.1.0 仓库副本中运行，只需从完整包中复制 `Data/chronos2/model.safetensors` 到副本内的相同位置。仓库版安装程序会在安装依赖前检查权重。两份目录分别保留各自的 `SHA256SUMS`。
+## 1. 第一次运行
 
-## 快速运行
-
-1. 安装 [Python 3.13 64 位](https://www.python.org/downloads/release/python-3133/) 并勾选 Add Python to PATH。参考平台为 Windows x64、Python 3.13.3。建议用短路径，避开同步盘，至少预留 3 GB。macOS 和 Linux 未验证。
-2. 双击 `setup_env.cmd`。首次安装需联网，也可按文末说明使用离线依赖。它在本目录创建 `.venv`，安装 CPU 版 PyTorch 和锁定的依赖，检查依赖冲突，从随包逐周记录重算指标及 DM 检验，再运行两个主模型各两周并核对 4 个预测值。看到 `Ready` 表示检查完成。安装后使用本地权重运行。
-3. 双击 `run_forecast.cmd` 选择生猪期货、鸡价或两者。双击 `run_models.cmd` 可选市场或输入论文编号。在本目录打开 CMD，使用以下命令可跳过菜单。
-
-```bat
-run_forecast.cmd --target all
-run_models.cmd --list
-run_models.cmd --row T4-25 T5-07
-run_models.cmd --table 3 --target hog
-run_models.cmd --target all --jobs 2
-```
-
-最后一条运行全部 102 个配置。默认单进程，内存充足时可用两个进程。神经网络逐周、逐种子重训，完整批次耗时因电脑和收敛情况而异。可先加 `--smoke` 只算前两周。程序显示当前编号、阶段、断点复用数和输出路径。中断后重复同一命令可复用已保存的周或批次。
-
-本机实测，准备好约 211 MiB 的 wheel 后，空环境安装及检查约 4 分钟，虚拟环境约占 1.06 GB。两个主模型各跑完整 58 周，单进程合计约 37 秒，子进程峰值工作集约 556 MiB。以上时间不含下载和 100 个对照配置的训练。若在线安装遇到下载超时，可使用文末的离线安装方式。
-
-## 图 04–07 可解释性分析
-
-可解释性分析沿用预测程序的依赖，参数集中在 [explainability.json](Code/config/explainability.json)。安装完成后双击 `run_explain.cmd`，用随包保存的输入组合响应重算 SHAP、LIME 和 Shapley 回归。若要从周度输入和本地权重重新生成这些响应，在 CMD 执行 `run_explain.cmd --target all --rebuild`。两种方式都核对定稿参照表。可用 `--target hog` 或 `--target chicken` 只算一个市场。重新推理耗时较长，中断后可重复原命令续跑。
-
-| 定稿图 | 生猪期货 T6-06 | 鸡价 T6-12 |
-| --- | --- | --- |
-| [04 全局解释](Results/Explainability/Figures/04_Global_explanations.png) | [组级份额及区间](Results/Explainability/hog_global.csv) | [组级份额及区间](Results/Explainability/chicken_global.csv) |
-| [05 局部解释](Results/Explainability/Figures/05_Local_explanations.png) | [2026-04-20](Results/Explainability/hog_local.csv) | [2026-02-16](Results/Explainability/chicken_local.csv) |
-| [06 全局通道解释](Results/Explainability/Figures/06_Global_channel_explanations.png) | [关注与情感](Results/Explainability/hog_global.csv) | [关注与情感](Results/Explainability/chicken_global.csv) |
-| [07 局部通道解释](Results/Explainability/Figures/07_Local_channel_explanations.png) | [关注与情感](Results/Explainability/hog_local.csv) | [关注与情感](Results/Explainability/chicken_local.csv) |
-
-`branch` 列的 ARIMAX、Chronos 对应组级解释，g2、g3 对应公众关注与新闻情感组内的通道解释。图 04 的 95% 区间由 58 个测试周按连续 4 周循环分块、重抽 10,000 次计算。图 05 和 07 以各市场实际价格绝对周变化最大值选周。公众关注枚举 16 种组合，情感全局分析用 42 个互补掩码，局部分析枚举 256 种组合。
-
-生猪期货的 ARIMAX 解释量为缩放前的周变化 Uₜ/0.25，鸡价为上周价格加 Uₜ。局部表的 Chronos-2 和通道贡献已乘有符号的 β（生猪期货 −0.75，鸡价 +0.75）。请勿重复换算或把两个分支直接相加。括号内的百分比为各自面板内的 Shapley 回归解释方差份额。
-
-原图和定稿数值见 [Results/Explainability](Results/Explainability/README.md)。程序复算数值，图件沿用原图。复算结果写入 `outputs/explainability/replay/`，从输入重算写入 `outputs/explainability/rebuilt/`。每个市场通过后显示 `verified`。
-
-## 目录与调用
-
-```text
-Code/
-  Final_Predict.py    主模型入口
-  Compare.py          单行、分表、分市场及批量运行
-  Models.py           论文编号与模型的对应关系
-  Components/         ARIMAX、Chronos-2、残差融合、特征和训练
-  Predict/            各对照算法的独立实现
-  config/             8 份模型、运行和解释设置
-  Explain.py          图 04–07 数值复算入口
-  Explainability/     输入组合推理及归因计算
-  setup_env.py        环境安装与试跑
-  Evaluate.py         指标核对、DM 检验和表格导出
-Data/                 周表、情感指数、验证数据、样例及模型说明
-Results/              定稿参照，运行时保持不变
-  Explainability/     逐周、全局与局部归因结果和四张定稿原图
-outputs/              首次运行后自动创建
-```
-
-[主模型](Code/Final_Predict.py) 调用 [Residual.py](Code/Components/Residual.py)。[ARIMAX.py](Code/Components/ARIMAX.py) 计算底座变化，[Chronos2.py](Code/Components/Chronos2.py) 预测下一周残差。上周价格加上底座、惯性和残差三项贡献得到预测价。
-
-| 论文位置 | 生猪期货 | 鸡价 | 实现 |
-| --- | --- | --- | --- |
-| 表 3 传统模型 | T3-01 至 04、06 至 09，另含 T4-01 | T3-10 至 13、15 至 18，另含 T5-01 | [Predict](Code/Predict/) 下对应算法 |
-| 表 4、5 分组 | T4-01 至 36 | T5-01 至 36 | [Models.py](Code/Models.py) 按组调用算法 |
-| 表 6 价格并行、分组并行、全输入并行 | T6-01、02、13 | T6-07、08、14 | [Parallel.py](Code/Predict/Parallel.py) |
-| 表 6 文献组合 | T6-03 | T6-09 | [WuCombination.py](Code/Predict/WuCombination.py) |
-| 表 6 残差混合 | T6-04、05 | T6-10、11 | [Hybrid.py](Code/Predict/Hybrid.py) 和 Residual.py |
-| 表 6 主模型 | T6-06 | T6-12 | Final_Predict.py |
-
-`--table 3` 单市场 9 行，双市场共 18 行。表 4、5 均按 g0、g0–g1、g0–g2、g0–g3 分组，每组 9 行。同一算法按市场和输入组共用实现。
-
-## 核对结果
-
-可直接查看 [102 行指标](Results/metrics.csv)、[各随机种子合计 20,300 条逐周预测](Results/weekly.csv) 和 [100 组配对检验](Results/dm.csv)。
-
-| 主模型 | RMSE | MAE | MAPE (%) | DA (%) |
-| --- | ---: | ---: | ---: | ---: |
-| 生猪期货 T6-06 | 0.318071 | 0.237848 | 2.041757 | 55.172414 |
-| 鸡价 T6-12 | 0.671201 | 0.467937 | 2.296325 | 79.310345 |
-
-RMSE 和 MAE 的单位为元/千克。各项指标按种子分别计算后取均值。**结果 CSV 的 mape、ir_pct 和 da 已乘 100**。例如 T6-06 的 MAPE 在 CSV 中为 2.041756585，在 Excel 中存为 0.02041756585，按百分比显示为 2.0418%。IR 为 100 ×（对照 MAPE − 同市场主模型 MAPE）÷ 对照 MAPE。正值表示误差降低，主模型自身留空。
-
-表 3 中，Naive（T3-01、T3-10）始终预测价格不变。两个市场各 58 个测试周的实际价格均有变化，因此方向准确率（DA）均为 0%。若实际价格与上周持平，按方向符号相同的判定规则，该周会记为命中。
+1. 使用 Windows 64 位系统和 **64 位 Python 3.13**。参考版本为 [Python 3.13.3](https://www.python.org/downloads/release/python-3133/)。安装时勾选 **Add Python to PATH**。建议预留至少 3 GB 空间，全量训练和断点文件需要额外空间。
+2. 把文件完整解压到本地短路径，例如 `C:\forecast\`。避免在压缩包预览窗口或同步盘内运行。进入同时包含 `setup_env.cmd`、`Code`、`Data` 和 `Results` 的目录。
+3. 双击 [setup_env.cmd](setup_env.cmd)。安装程序创建独立环境 `.venv`，安装 CPU 版 PyTorch 和 [锁定依赖](requirements.txt)，随后核对六份输入文件、重算随包预测的指标和 DM 检验，并对两个主模型各试算前两周。看到 `Ready` 和 Python 路径表示安装及这些检查已通过。
+4. 在该目录的资源管理器地址栏输入 `cmd` 并回车。以下命令均在 Windows 命令提示符中执行。每次新开窗口先执行第一行。
 
 ```bat
 .venv\Scripts\activate
-python Code\Evaluate.py --hashes --xlsx
-python Code\Evaluate.py --smoke
+python Code\Final_Predict.py --target all
 python Code\Evaluate.py --computed
 ```
 
-- 第一条 Python 命令校验清单内文件并从随包逐周记录复算，写入 `outputs/reference_checks/`，含 `tables_3_6.xlsx`。清单外文件如 Thumbs.db、desktop.ini 和 .DS_Store 不影响校验。
-- `--smoke` 核对两市场主模型试跑结果。可用 `run_forecast.cmd --target all --smoke` 重新生成。试跑的预测值绝对容差为 0.0001 元/千克。试跑单独写入 `outputs/smoke/`。
-- `--computed` 需要至少一个完整 58 周预测。尚无结果时会提示并跳过。报告写入 `outputs/computed_checks/`，只有同市场的主模型和对照均已完成时才计算 IR 和配对检验。全部 102 行跑完后可加 `--xlsx` 导出重跑表格。DM 检验先在每周对种子损失取平均，再用对照损失减主模型损失。论文对照使用 APE 的双侧 DM 及 HAC(4) 检验。
-- 完整预测位于 `outputs/forecasts/`，每个编号一份 CSV。另有 `metrics/`、主模型 `*_components.csv` 和最近一次批量汇总 `last_batch.csv`。如需保留不同实验，先执行 `set FORECAST_OUTPUT_DIR=outputs/experiment_2`。
+第二行使用已选定参数，先运行鸡价，再运行生猪期货，各生成 58 周预测。第三行核对本次完成的预测和指标。看到 `All evaluated predictions and metrics match the reference tolerance.` 表示已参与核对的结果在允许误差内。仅运行两个主模型时，配对比较数为 0，运行同市场对照模型后才能做成对比较。
 
-## 数据与参数
+| 要找的内容 | 鸡价 | 生猪期货 |
+| --- | --- | --- |
+| 主模型的逐周预测 | `outputs/forecasts/T6-12.csv` | `outputs/forecasts/T6-06.csv` |
+| 基准价、残差预测、新闻增量与限额 | `outputs/forecasts/chicken_components.csv` | `outputs/forecasts/hog_components.csv` |
+| 主模型指标 | `outputs/forecasts/metrics/T6-12.csv` | `outputs/forecasts/metrics/T6-06.csv` |
+| 参考 MAPE | 2.213515% | 2.006367% |
+| 参考方向准确率 DA | 81.034483% | 55.172414% |
 
-每个市场共 288 周，按时间分成训练 201 周、验证 29 周、测试 58 周。测试从 2025-06-09 至 2026-07-13，逐周一步预测。CSV 可用 `encoding="utf-8-sig"` 读取。
+如只运行一个市场，把 `--target all` 换为 `--target chicken` 或 `--target hog`。只检查前两周时，依次执行 `python Code\Final_Predict.py --target all --smoke` 和 `python Code\Evaluate.py --smoke`。短测试保存在 `outputs/smoke/`，完整预测保存在 `outputs/forecasts/`。
 
-| [Data](Data/) 下的文件 | 用途和字段 |
+## 2. 按研究任务查找文件
+
+| 目录或入口 | 内容与用途 |
 | --- | --- |
-| `hog/hog_weekly.xlsx` | Sheet1 第 2 行为表头，首列为日期。依次使用价格 weekly average hog futures prices、EPC1_H 和 bPC1_h 至 bPC4_h。忽略末尾 4 个空行。 |
-| `chicken/weekly.csv` | week、chicken_price、epc1_c、bpc1_c、bpc2_c、bpc3_c、bpc5_c。 |
-| `final_sentiment.csv` | 按 week 对齐。`HFP_FSI_*` 映射为 `hfp_fmsi_*`，`CP_FSI_*` 映射为 `cp_fmsi_*`，主题后缀转为小写。 |
-| `sample/*.csv` | 两市场测试期前 4 周的模型输入样例。 |
-| `validation/*_rmse_ranking.csv` | 两份主模型验证排名，供 Q_Learning.py 搜索。 |
-| `validation/*_family_ranking.csv`、`*_members.csv` | 每市场各两份，供 Wu_Weights.py 选择不同模型族并重算组合权重。 |
-| `chronos2/` | Chronos-2 Small 配置、[模型说明](Data/chronos2/README.md)和[许可](Data/chronos2/LICENSE)。完整发布包另含权重。 |
+| [Code/Final_Predict.py](Code/Final_Predict.py) | 两个主模型的入口，调用 ARIMAX 与 Chronos-2，输出逐周分项和最终预测 |
+| [Code/Predict](Code/Predict/) | 各对照模型、基础模型及组合模型的实现。文件开头列出支持的模型编号和示例 |
+| [Code/Compare.py](Code/Compare.py)、[Models.py](Code/Models.py) | 按市场、表号或编号选取配置，再调用相应模型 |
+| [Code/config](Code/config/) | 两市场主模型与对照模型的冻结参数、训练设置、选参范围、实验日历和可解释性配置 |
+| [Code/News](Code/News/)、[datacreate.py](datacreate.py) | 从原始新闻复算情感指数，从周度中间表重建并核对模型输入 |
+| [Code/Validation.py](Code/Validation.py)、[Search_Inputs.py](Code/Search_Inputs.py)、[Q_Learning.py](Code/Q_Learning.py) | 生成或读取候选预测，执行三阶段 Q-Learning 和分阶段完整枚举 |
+| [Code/Evaluate.py](Code/Evaluate.py)、[export_tables.py](Code/export_tables.py) | 核对参考结果或新生成的预测，计算指标、配对检验及导出表格 |
+| [Code/Explain.py](Code/Explain.py)、[Code/Explainability](Code/Explainability/) | 复算 SHAP、LIME 和 Shapley 回归的全局、局部及通道贡献 |
+| [Data](Data/) | 依次存放原始资料、中间数据、模型输入和本地权重 |
+| [Results](Results/) | 论文参考结果，可以直接查看。新计算结果默认写入运行后生成的 `outputs/` |
 
-[data_load.py](Code/data_load.py) 使用历史价格 g0、滞后一期的经济变量 g1、截至上周的活动指标周变化 g2 和上周情感值 g3。生猪期货 g3 顺序为 `pc sc dc cp dr pr ie ee`，鸡价为 `pc sc cp dr pr dc ie ee`。按列名映射，并保持模型输入顺序。
+## 3. 数据从哪里来，怎样进入预测
 
-| [Code/config](Code/config/) | 关键字段 |
-| --- | --- |
-| `hog_final.json`、`chicken_final.json` | order 为 ARIMAX 阶数，window 为窗口周数，0 表示全部历史。level_share 和 change_scale 控制水平与周变化分支。base_weight、inertia_weight、chronos_weight 对应三项贡献。chronos_context 为残差历史长度。 |
-| `*_comparisons.json` | group 为最高输入组，input_mode 为特征处理方式。scale 作用于模型预测相对上周价格的变化。price_anchor 为 previous_price 时以上周价格为基点，否则以训练均值为基点。output_shrinkage 在网络反标准化时缩放偏移量，默认 1。cap_weeks 为变化幅度上限所用的历史窗口，使用此前绝对周变化的中位数。 |
-| `training.json`、`runtime.json`、`q_search.json` | 依次控制种子与训练、测试边界与计算设置、验证区间与搜索参数。 |
-| [`explainability.json`](Code/config/explainability.json) | 组级和通道参考周、ARIMAX 参考路径长度、情感掩码抽样、局部回归、分块抽样和推理批次。复现图 04–07 时沿用定稿值。 |
+### 原始资料
 
-在已激活的环境中按需执行以下命令。选参仅写入输出目录，预测仍读取冻结参数。
+[01_raw/news](Data/01_raw/news/) 中的 [chicken_news.csv](Data/01_raw/news/chicken_news.csv) 有 10,062 条鸡业新闻，[hog_news.csv](Data/01_raw/news/hog_news.csv) 有 23,009 条生猪新闻，其中 22,271 条在研究区间内。[lexicons](Data/01_raw/lexicons/) 提供各市场评分词典。原始新闻采用 GB18030 编码，正文可能跨行。建议使用 CSV 读取器，鸡业新闻按提取程序设置处理异常编码。其余结果 CSV 建议按 `utf-8-sig` 读取。
+
+### 周度中间表
+
+先打开 [00_field_guide.csv](Data/02_intermediate/weekly/00_field_guide.csv)。其中 `file` 和 `column` 定位文件与列，`meaning` 和 `unit_or_scale` 说明含义及单位，`source_field` 与 `final_field` 连接原字段和模型字段。每份表的 `week` 为该周周一。
+
+| 输入 | 鸡价 | 生猪期货 | 进入模型的方式 |
+| --- | --- | --- | --- |
+| g₀ 价格 | [01 价格](Data/02_intermediate/weekly/01_chicken_g0_price.csv) | [05 价格](Data/02_intermediate/weekly/05_hog_g0_price.csv) | 价格单位为元/千克。预测第 t 周时只能使用此前价格 |
+| g₁ 经济产业 | [02 经济产业](Data/02_intermediate/weekly/02_chicken_g1_economic.csv) | [06 经济产业](Data/02_intermediate/weekly/06_hog_g1_economic.csv) | 经济产业第一主成分，取 t−1 周 |
+| g₂ 公众关注 | [03 公众关注](Data/02_intermediate/weekly/03_chicken_g2_public_attention.csv) | [07 公众关注](Data/02_intermediate/weekly/07_hog_g2_public_attention.csv) | 鸡价取第 1、2、3、5 主成分，生猪取第 1、2、3、4 主成分。各自计算 t−1 周减 t−2 周 |
+| g₃ 新闻情感 | [04 新闻情感](Data/02_intermediate/weekly/04_chicken_g3_news_sentiment.csv) | [08 新闻情感](Data/02_intermediate/weekly/08_hog_g3_news_sentiment.csv) | 取 t−1 周八个主题指数，范围为 0–100 |
+
+八个主题按固定顺序编码。PC 为价格行情，SC 为供给产能，DC 为需求消费，CP 为成本利润，DR 为疫病风险，PR 为政策调控，IE 为行业预期，EE 为突发事件。编号 `mask` 的八位从低到高分别表示这八个主题是否入选。0 为无新闻参照，249 保留除 SC 和 DC 之外的六个主题，255 保留全部八个主题。
+
+[02_intermediate/validation](Data/02_intermediate/validation/) 中六个 `*_responses.npz` 文件按市场和候选阶数保存价格与残差预测，供验证期搜索重放。文件名中的 012、111 等依次表示 ARIMAX 的 p、d、q。每个市场的 `*_family_ranking.csv` 与 `*_members.csv` 用于 Wu 组合对照模型的成员和权重选择。
+
+### 最终输入
+
+[03_final/chicken](Data/03_final/chicken/) 和 [03_final/hog](Data/03_final/hog/) 各有三份 CSV。两市场均为连续 288 周，按时间先后划分。程序读取最终表时已经完成上述滞后处理，无须再移动数据行。
+
+| 文件 | 周数 | 周一日期范围 | 用途 |
+| --- | ---: | --- | --- |
+| `train.csv` | 201 | 2021-01-11 至 2024-11-11 | 形成初始训练历史 |
+| `validation.csv` | 29 | 2024-11-18 至 2025-06-02 | 选择参数、主题和校正规则，确定限幅比例 |
+| `test.csv` | 58 | 2025-06-09 至 2026-07-13 | 使用冻结设定逐周做一步预测 |
+
+每行有 15 列，依次为日期、目标价格、1 个经济产业变量、4 个公众关注变量和 8 个新闻变量。历史不足时，首行 g₁、g₃ 和前两行 g₂ 留空。需要核对数据时可分别执行下列命令。
 
 ```bat
+python Code\News\prepare_news.py --run
 python datacreate.py
-python Code\Validation.py
-python Code\Q_Learning.py --rebuilt
-python Code\Wu_Weights.py
 ```
 
-输入分段和样例写入 `outputs/data_exports/`。验证使用零基区间 [201, 230)。
+第一条命令从新闻复算鸡价和生猪期货的八维指数，与文件 04、08 分别核对，输出在 `outputs/news/`。第二条命令从随包的八份周度表核对最终六份输入，将复算副本及各市场前四个测试周的样例写入 `outputs/data_exports/`。两条命令均保留原始输入。
 
-两个市场都搜索 `window=0`（全部可见历史）和 `window=52`（最近 52 周）。合并 Chronos 权重为零时的等效设置后，每个窗口有 108 组候选。生猪期货两个窗口均通过拟合检查，共 216 组。鸡价在构建历史残差时，52 周窗口的价格水平 ARIMAX 在零基索引 126 未通过收敛检查，程序排除整个窗口，仅保留 `window=0` 的 108 组。
+## 4. 主模型如何选参和预测
 
-`valid_candidates` 记录定稿环境下的实际数量。更换数值库或优化器版本后，重建数量可能变化。省略 `--rebuilt` 时读取随包排名。结果见 `outputs/validation/` 和 `outputs/selection/`。
+两个市场均使用扩展窗口估计无漂移 ARIMAX(1,1,1)。模型内部先做一阶差分。用上周价格加上 ARIMAX 预测变化的 s 倍形成基准价，再由 Chronos-2 Small 根据已实现的基准误差和协变量预测残差，取条件中位数。分别计算无新闻和有新闻两种校正额，完整保留无新闻校正，只对新闻带来的额外变化设置对称上下限。
 
-## 离线安装
+| 冻结设置 | 鸡价 | 生猪期货 |
+| --- | --- | --- |
+| 参数文件 | [chicken_final.json](Code/config/chicken_final.json) | [hog_final.json](Code/config/hog_final.json) |
+| 预测变化保留比例 `s` | 1 | 0.25 |
+| 最大上下文长度 `context` | 64 周 | 96 周 |
+| 校正规则 `rule` | 11，单位系数 | 7，分方向斜率 |
+| 主题集合 `mask` | 249，六维 | 255，八维 |
+| 相对上周价格的限幅比例 `cap` | 0.443917% | 0.029980% |
 
-在相同平台和 Python 版本的联网电脑上，从源码包根目录执行以下命令。将完整 wheel 目录复制到目标机，执行 `setup_env.cmd --wheelhouse D:\wheels`。CPU 版本由 requirements-torch.txt 锁定，requirements.txt 引用它并固定其余依赖。
+规则 7 使用此前 52 周的残差预测与已实现误差估计斜率。若与当周预测同号的历史观测至少有 8 个，则将同号斜率与全窗口斜率取平均，否则只用全窗口斜率。各斜率先限制在 [−1, 1]。因此校正系数由所选规则逐周计算。
+
+**复算选参**可执行下列第一条命令。第二条还会从训练期和验证期输入重新计算各候选阶数的 ARIMAX 和 Chronos-2 预测，耗时更长。两种方式任选其一。
 
 ```bat
-py -3.13 -m pip download --only-binary=:all: --no-deps --index-url https://download.pytorch.org/whl/cpu -r requirements-torch.txt -d D:\wheels
+python Code\Validation.py
+python Code\Validation.py --rebuild
+```
+
+[搜索配置](Code/config/q_search.json)规定候选范围、学习率、预算与随机种子。验证损失 J 为 29 周 MAPE 的 80% 加上两个较差窗口平均 MAPE 的 20%。五个窗口各含九周，从验证期第 1、6、11、16 和 21 周开始。每个阶段使用 20 个随机起点，分别学习并从各起点的贪心解中选择损失最低者。
+
+1. **选择 s 和 c。** 鸡价候选阶数为 (0,1,2)、(1,1,1)、(2,1,2)，生猪期货为 (0,1,1)、(1,1,0)、(1,1,1)。在各阶数下，从 0.25、0.5、0.75、1 中选 s，从 64、96 周中选 c，同时试选临时主题和斜率倍数。每个起点在鸡价 128 组中查询 64 组，在生猪 96 组中查询 48 组。只将 s 和 c 传到下一阶段。
+2. **选择校正规则和阶数。** 每个阶数下有 255 个非空主题集合与 12 种校正规则，共 3,060 组。每个起点查询 384 组。比较各阶数的入选解在限幅前的验证损失，保留阶数和校正规则，第三阶段重新选择主题。
+3. **选择最终主题。** 用全八维和无新闻校正额之差的绝对值除以上周价格，逐周取截至当时的中位数作为限幅比例。每个起点查询 128 个非空集合。删减后的集合在全期 J、前 14 周和后 15 周 MAPE 上，都要优于全八维以及每次加回一个被删主题的集合。无合格删减时保留全八维。测试前冻结最终集合和验证期比例。
+
+程序按阶段完整枚举各自的候选空间，记录学习解与枚举最低损失的差距。枚举结果仅用于核验。生成文件位于 `outputs/validation/`。
+
+| 文件后缀 | 如何阅读 |
+| --- | --- |
+| `_stage1.csv`、`_stage2.csv`、`_starts.csv` | 查看各阶数前两阶段候选及各随机起点实际选择 |
+| `_orders.csv` | 比较各阶数的学习损失、枚举损失和名次 |
+| `_selection.csv`、`_audit.csv` | 查看限幅后各集合是否合格，以及最终选择与合格枚举最优解的差距 |
+| `_budget.csv` | 按 32、64、128 次查询核对附录 B 中的命中数与平均最优损失 |
+| `_final.json` | 与 `Code/config/` 同名冻结参数核对。主预测程序读取冻结配置，验证程序不会覆盖它 |
+
+## 5. 对照模型与论文表格
+
+每个市场包含 1 个主模型和 50 个对照配置。表 3 的两行 ARIMA 分别复用后续表格的配置，因此论文有 104 个行次、102 个独立编号。**按论文表号运行请用 `--table`，按具体配置运行请用 `--row`。** 编号为稳定的实验标识，表 4 对应鸡价 T5 编号，表 5 对应生猪期货 T4 编号。
+
+| 论文位置 | 鸡价 | 生猪期货 |
+| --- | --- | --- |
+| 表 3，单变量模型 | T3-10 至 T3-18，第五行复用 T5-01 | T3-01 至 T3-09，第五行复用 T4-01 |
+| 表 4、表 5，四组输入 | 表 4，T5-01 至 T5-36 | 表 5，T4-01 至 T4-36 |
+| 表 6，组合与主模型 | T6-07 至 T6-12、T6-14 | T6-01 至 T6-06、T6-13 |
+
+以下命令按需选择。带 `--list` 只显示配置，不训练。表 3 单市场 9 行，双市场 18 行。
+
+```bat
+python Code\Compare.py --list
+python Code\Compare.py --table 3 --target chicken --list
+python Code\Compare.py --row T5-36 T4-36
+python Code\Compare.py --table 6 --target all
+python Code\Compare.py --target all --jobs 1
+```
+
+全量运行包含多随机种子和逐周重训，耗时明显长于主模型预测。建议先用 `--smoke` 试算两个测试周。内存充足时可将并行数改为 `--jobs 2`。完整运行后查看 `outputs/forecasts/last_batch.csv`，它汇总最近一批任务。按编号命名的文件保存各配置结果。中断后用相同参数重启，程序可复用与当前输入、代码和环境匹配的已有断点。
+
+想单独核对 Wu 组合模型的成员和权重，可运行 `python Code\Wu_Weights.py`，检查 `outputs/selection/wu_weights.json` 中两个市场的 `matches_final`。
+
+## 6. 怎样核对结果
+
+| 目的 | 命令 | 输出 |
+| --- | --- | --- |
+| 根据随包逐周记录重算指标和 DM 检验，并导出表 3–6 | `python Code\Evaluate.py --xlsx` | `outputs/reference_checks/` 中的 `metrics.csv`、`dm.csv`、`tables_3_6.xlsx` |
+| 核对本机已完成的 58 周预测 | `python Code\Evaluate.py --computed` | `outputs/computed_checks/` |
+| 用本机全部 102 个配置导出表 3–6 | `python Code\Evaluate.py --computed --xlsx` | `outputs/computed_checks/tables_3_6.xlsx` |
+| 随包根目录含 SHA256SUMS 时核对文件并复算参考指标 | `python Code\Evaluate.py --hashes SHA256SUMS` | 命令窗口显示文件校验结果，参考指标写入 `outputs/reference_checks/` |
+
+- [weekly.csv](Results/weekly.csv) 含 20,300 行。依次列出模型编号、随机种子、目标周、实际价格、预测价格和上周价格。多种子模型先计算各自指标，再取平均。
+- [metrics.csv](Results/metrics.csv) 中 RMSE 和 MAE 单位为元/千克。MAPE、方向准确率 DA 和相对改善率 `ir_pct` 已按百分数表示。例如 2.213515 表示 2.213515%，无须再乘 100。DA 比较预测变化与实际变化的符号。朴素模型始终预测上周价格，本样本中其 DA 为 0。
+- [dm.csv](Results/dm.csv) 保存两个市场合计 100 项对照。正的 `mape_gain_pct` 表示主模型相对该对照的 MAPE 降低。`p_dm` 和 `p_hac4` 分别对应常规双侧检验与滞后 4 期的稳健检验。
+- [鸡价验证预测](Results/chicken_validation.csv) 和 [生猪期货验证预测](Results/hog_validation.csv) 记录第二阶段确定规则后、限幅前的 256 种输入方案，包括无新闻参照。
+
+## 7. 可解释性分析
+
+直接查看 [图 04–07](Results/Explainability/Figures/) 或 [解释结果](Results/Explainability/)。每个市场的 `*_coalitions.csv` 保存不同特征组合的预测响应，`*_weekly.csv` 为逐周贡献，`*_global.csv` 为全局重要性，`*_local.csv` 为局部案例。局部案例按测试期实际周变化绝对值最大选取，鸡价为 2026-02-16，生猪期货为 2026-04-20。
+
+```bat
+python Code\Explain.py --target all
+python Code\Explain.py --target all --rebuild
+```
+
+第一条从已有响应重算解释结果，写入 `outputs/explainability/replay/`。第二条重新计算特征替换后的模型响应，写入 `outputs/explainability/rebuilt/`。二者均用于复算数值，图件可直接从随包目录读取。
+
+## 8. 离线安装与常见问题
+
+若运行机器无法访问软件源，先在同为 Windows 64 位、Python 3.13 的联网机器上进入包根目录，准备全部安装文件。
+
+```bat
+py -3.13 -m pip download --only-binary=:all: --no-deps --index-url https://download.pytorch.org/whl/cpu torch==2.9.0+cpu -d D:\wheels
 py -3.13 -m pip download --only-binary=:all: -r requirements.txt --find-links D:\wheels -d D:\wheels
 ```
 
-代码、研究数据和权重的使用范围见 [LICENSE](LICENSE)。
+将整个 `wheels` 目录复制到运行机器。若放在 `D:\wheels`，在包根目录运行 `setup_env.cmd --wheelhouse D:\wheels`。
+
+| 现象 | 处理方法 |
+| --- | --- |
+| 找不到 Python 或提示版本不符 | 检查 Python 3.13 和 64 位要求，安装后重新打开 CMD。若旧环境版本不符，先将原 `.venv` 改名保存再安装 |
+| 缺少模型权重 | 检查完整附件是否已解压，确认 `Data/chronos2/model.safetensors` 位于当前包内 |
+| `--computed` 提示没有完整结果 | 安装时只试算两周。先运行第 1 节的 58 周主模型命令，再核对 |
+| 模型长时间停在同一编号 | 批次进度按整项完成更新。查看当前编号、进程活动及 `outputs/forecasts/cache/` 的更新时间。避免同时启动同一个模型任务 |
+| 希望保留上一次结果 | 在同一 CMD 窗口运行 `set FORECAST_OUTPUT_DIR=outputs/run_2`，之后预测与核对都使用该目录。运行 `set FORECAST_OUTPUT_DIR=` 恢复默认目录 |
+
+项目代码、数据和结果的使用条款见 [LICENSE](LICENSE)。Chronos-2 Small 的许可见 [模型许可](Data/chronos2/LICENSE)。

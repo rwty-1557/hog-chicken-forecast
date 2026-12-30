@@ -1,15 +1,27 @@
-"""Fit independent feedforward networks along the seed dimension."""
+"""BPNN price forecast for Table 3.
+
+Rows: T3-06, T3-15.
+Run from the project root: python Code/Predict/BPNN.py --row T3-06 --smoke
+"""
+from pathlib import Path
+import sys
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from settings import START, read
 import math
 import numpy as np
 import torch
 from torch import nn
-from settings import read
 
-# =====================================
-# 1. Seed-specific feedforward networks
-# =====================================
-PARAMS = read("training.json")["bpnn"]
 
+# ====================================
+# 1. Row selection and frozen settings
+# ====================================
+ROWS = ('T3-06', 'T3-15')
+TRAINING = read("training.json")
+PARAMS = TRAINING["bpnn"]
 
 # The leading dimension indexes independent parameter sets. Each seed
 # sees the same standardized history and has its own weights and biases.
@@ -86,5 +98,17 @@ def rolling(data, start, end):
         Q = torch.tensor(((raw[t - p:t - p + 1] - mean) / scale)[..., None], dtype=torch.float32)
         Y = torch.tensor((labels - ym) / ys, dtype=torch.float32)
         result.append(predict(train(X, Y), Q)[0] * ys + ym)
-    # Models.py expects one row per seed and one column per forecast week.
+    # Each run returns one row per seed and one column per forecast week.
     return np.asarray(result).T
+
+
+# ===================================================
+# 4. Return separate paths for the five trained seeds
+# ===================================================
+def forecast(key, data, params, end, cache):
+    values = rolling(data, START, end)
+    return dict(zip(PARAMS["seeds"], values, strict=True))
+
+if __name__ == "__main__":
+    from Execution import run_single
+    run_single(ROWS, forecast)

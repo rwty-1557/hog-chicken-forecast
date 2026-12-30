@@ -1,7 +1,7 @@
 """Reproduce the group and channel statistics behind the four explanation figures."""
 from settings import START, END
 from data_load import PRICE_COLUMNS
-from .Attribution import CONFIG, DONORS, REFS, masks, design, explain
+from Explainability.Attribution import CONFIG, DONORS, REFS, masks, design, explain
 import numpy as np
 import pandas as pd
 
@@ -65,6 +65,7 @@ def summarize(market, params, data, reference, frame):
     delta = data["delta"][START:END]
     local = int(np.argmax(np.abs(delta)))
     labels = features(market)
+    labels["g3"]=[labels["g3"][i] for i in params["indices"]]
     if set(frame.market) != {market} or set(frame.branch) != set(labels):
         raise ValueError("Incomplete branch set or wrong market.")
     # The same circular four-week blocks are used across all methods and inputs.
@@ -103,7 +104,7 @@ def summarize(market, params, data, reference, frame):
 
         # Figures 05 and 07 keep ARIMAX on the raw scale. Only the residual
         # contributions are converted into corrections using the signed beta.
-        factor = 1.0 if branch == "ARIMAX" else params["chronos_weight"]
+        factor = 1.0
         sh, lm, sr, _, _ = explain(X_all, chosen)
         for j, column in enumerate(columns):
             detail.append(dict(market=market, date=dates[local], branch=branch, input=field(column),
@@ -113,11 +114,7 @@ def summarize(market, params, data, reference, frame):
 
     # Reassemble each unperturbed price as an independent check of the units.
     prev = data["y"][START-1:END-1]
-    change = (full["ARIMAX"] * params["change_scale"] if market == "hog"
-              else full["ARIMAX"] - prev)
-    price = (prev + params["base_weight"] * change
-             + params["inertia_weight"] * data["delta"][START-1:END-1]
-             + params["chronos_weight"] * full["Chronos"])
+    price = full["ARIMAX"] + full["Chronos"]
     np.testing.assert_allclose(price, reference, rtol=0, atol=1e-4)
     for family in ("g2", "g3"):
         np.testing.assert_allclose(full[family], full["Chronos"], rtol=0, atol=1e-6)

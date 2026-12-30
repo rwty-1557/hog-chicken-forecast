@@ -1,14 +1,23 @@
 {
+  "market": "hog",
   "order": [
     1,
-    0,
+    1,
     1
   ],
-  "window": 52,
-  "level_share": 0.0,
-  "change_scale": 0.25,
-  "base_weight": 0.5,
-  "inertia_weight": 0.375,
-  "chronos_context": 96,
-  "chronos_weight": -0.75
+  "s": 0.25,
+  "context": 96,
+  "rule": 7,
+  "mask": 255,
+  "cap": 0.0002998017337727115,
+  "indices": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ]
 }

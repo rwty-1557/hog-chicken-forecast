@@ -1,5 +1,5 @@
 """Reproduce validation-only member selection and constrained weight optimization."""
-from settings import NAMES, RAW, START, output_root, read
+from settings import NAMES, INTERMEDIATE, START, output_root, read
 from checkpoints import save_json
 import numpy as np
 import pandas as pd
@@ -140,7 +140,7 @@ def qsearch(p, y, prev, seed):
 # 5. Reproduce the validation weights for T6-03 and T6-09
 # =======================================================
 def select(market):
-    folder = RAW / "validation"
+    folder = INTERMEDIATE / "validation"
     ranking = pd.read_csv(folder / f"{market}_family_ranking.csv", float_precision="round_trip")
     # Keep the best MAPE within each family, then take the first three families.
     ranking = ranking.sort_values(["MAPE", "id"]).drop_duplicates("family")

@@ -1,7 +1,7 @@
 """Compute and verify the numerical explanations behind Figures 04-07."""
 import argparse
 
-from settings import NAMES, RESULTS, RAW, RUNTIME, START, END, data_dir, output_root, read
+from settings import NAMES, RESULTS, DATA, RUNTIME, START, END, data_dir, output_root, read
 from Execution import PROPOSED
 from checkpoints import atomic
 from data_load import load
@@ -65,8 +65,8 @@ def run(market, rebuilt):
     file = market + "_coalitions.csv"
     stored = read_csv(REFERENCE / file)
     if rebuilt:
-        if not (RAW / "chronos2/model.safetensors").is_file():
-            raise SystemExit("Rebuilding requires the release weights. See README.md.")
+        if not (DATA / "chronos2/model.safetensors").is_file():
+            raise SystemExit("Rebuilding requires the local Chronos-2 weights. See README.md.")
         from Explainability.Coalitions import rebuild
         frame = rebuild(market, data, params, ref.forecast.to_numpy())
         keys = ["date", "branch", "reference_date", "mask"]
@@ -98,5 +98,5 @@ if __name__ == "__main__":
     parser.add_argument("--rebuild", action="store_true",
                         help="Refit rolling ARIMAX and rerun the Chronos-2 perturbations.")
     args = parser.parse_args()
-    for name in NAMES if args.target == "all" else (args.target,):
+    for name in sorted(NAMES) if args.target == "all" else (args.target,):
         run(name, args.rebuild)

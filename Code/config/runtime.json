@@ -7,7 +7,7 @@
   "residual_start": 104,
   "chronos_block_weeks": 16,
   "chronos_batch_size": 128,
-  "chronos_threads": 2,
+  "chronos_threads": 1,
   "arimax_gradient_limit": 0.0001,
   "arimax_fit_attempts": [
     [

@@ -1,12 +1,15 @@
 """Rebuild all group and channel response surfaces directly from the frozen models."""
 from functools import cache
+import torch
+from Predict.Chronos2 import QUANTILES
 import warnings
 
-from settings import RAW, RUNTIME, START, END, output_root
+from settings import DATA, RUNTIME, START, END, output_root
 from checkpoints import Checkpoints, task_lock
 from Execution import signature, PROPOSED
-from Components import Chronos2 as chronos, Residual
-from .Attribution import CONFIG, DONORS, REFS, design, masks
+from Predict import Chronos2 as chronos
+import Final_Predict
+from Explainability.Attribution import CONFIG, DONORS, REFS, design, masks
 
 import numpy as np
 import pandas as pd
@@ -51,7 +54,7 @@ def trends(data, params, runtime, weeks, expected, market):
             return scl.transform(imp.transform(v))
 
         x0 = transform(E[left:t])
-        opt_model = SARIMAX(real_y, exog=x0, order=order, trend="c", enforce_stationarity=False,
+        opt_model = SARIMAX(real_y, exog=x0, order=order, trend="c" if order[1]==0 else "n", enforce_stationarity=False,
                             enforce_invertibility=False)
         k, gradmax = None, runtime["arimax_gradient_limit"]
         for method, steps, restart in runtime["arimax_fit_attempts"]:
@@ -97,171 +100,96 @@ def trends(data, params, runtime, weeks, expected, market):
 # ====================================================
 # 3. Chronos-2 responses to grouped path substitutions
 # ====================================================
-def residuals(data, params, runtime, weeks, residual, expected, market, ckpt):
-    """Run the frozen Chronos-2 model on entire paired context paths."""
-    import torch
-    from chronos import Chronos2Pipeline
-    period = params["chronos_context"]
-    f = runtime["residual_start"]
-    assert min(DONORS)-period >= f and max(DONORS) < min(weeks)
-    features = np.column_stack([data["A"], data["S"]])
-    n_features = features.shape[1]
+def rebuild(m, data, params, reference):
+ # Refit the price benchmark and both residual branches before perturbation.
+ d = dict(data)
+ s, c, k = params['s'], params['context'], params['mask']
+ levels, d['corrected'] = Final_Predict.benchmark(d, params, RUNTIME, END)
+ x, _, cs = Final_Predict.branch(d, params, RUNTIME, END, d['corrected'], k)
+ x0, _, ca = Final_Predict.branch(d, params, RUNTIME, END, d['corrected'], 0)
+ pipe = chronos._PIPELINE
+ x, x0 = x[149:], x0[149:]
+ prev = d['y'][200:-1]
+ b = levels[201:]
+ p0 = b + ca[201:]
+ bound = params['cap'] * prev
+ f = p0 + np.clip(cs[201:] - ca[201:], -bound, bound)
+ np.testing.assert_allclose(f[29:], reference, atol=1e-4, rtol=0)
+ weeks = np.arange(230,288)
+ ar = trends(d,dict(order=(1,1,1),level_share=1,window=0),RUNTIME,weeks,(b[29:]-prev[29:])/s,m)
+ ar = prev[29:,None,None]+s*(ar-prev[29:,None,None])
+ ar[:,:,-1] = b[29:,None]
+ # Keep the no-news comparator aligned with the same replacement.
+ def chunk(typ,start,end):
+  zero=typ.endswith('0')
+  kind=typ.rstrip('0')
+  idx=[i for i in range(8) if k>>i&1]
+  cov=d['A'] if zero else np.column_stack((d['A'],d['S'][:,idx]))
+  @cache
+  def vec(t):
+     u=cov[t-c:t+1]
+     with warnings.catch_warnings():
+         warnings.simplefilter('ignore')
+         u=np.where(np.isfinite(u),u,np.nan_to_num(np.nanmedian(u[:-1],axis=0)))
+     return d['corrected'][t-c:t].astype('float32'),u.astype('float32')
+  def task(t,r,h):
+     tx,X=vec(t);ry,Y=vec(r)
+     if kind in ('group',):
+         tx=tx if h&4 else ry
+         U=np.column_stack(((X if h&2 else Y)[:,:4],(X if h&1 else Y)[:,4:]))
+     else:
+         U=X.copy();n=4 if kind=='g2' else len(idx);l=0 if kind=='g2' else 4
+         U[:,l:l+n]=np.where([h>>i&1 for i in reversed(range(n))],X[:,l:l+n],Y[:,l:l+n])
+     return dict(target=tx,past_covariates={f'cov{i}':u[:-1] for i,u in enumerate(U.T)},future_covariates={f'cov{i}':u[-1:] for i,u in enumerate(U.T)})
+  local=230+np.argmax(abs(d['delta'][230:]))
+  cases=[]
+  for t in range(start,end):
+     refs=DONORS if kind=='group' else REFS
+     ids=range(0,6,2) if zero else range(7)
+     if kind=='g2':ids=range(15)
+     if kind=='g3':ids=(design(8,False)@(1<<np.arange(7,-1,-1)))[:-1] if len(idx)==8 and t!=local else range(2**len(idx)-1)
+     for r in refs:cases.extend((t,r,int(h)) for h in ids)
+  rows=[]
+  for i in range(0,len(cases),48):
+     sub=cases[i:i+48]
+     with torch.inference_mode():qs,_=pipe.predict_quantiles([task(*a) for a in sub],prediction_length=1,quantile_levels=QUANTILES,batch_size=128,cross_learning=False)
+     for (t,r,h),z in zip(sub,qs,strict=True):
+         lo,val,hi=[float(np.asarray(z)[0,0,QUANTILES.index(q)]) for q in (.1,.5,.9)]
+         response=val
+         if m=='hog':
+             X=(x0 if zero else x)[t-201:t-149];E=d['corrected'][t-52:t]
+             slope=lambda u,y:np.clip(u@y/max(u@u,1e-14),-1,1)
+             hit=np.sign(X)==np.sign(val);a0=slope(X,E)
+             if hit.sum()>=8:a0=(a0+slope(X[hit],E[hit]))/2
+             response=val*a0
+         rows.append((t,r,h,lo,val,hi,response))
+  return {(t,r,h):response for t,r,h,lo,val,hi,response in rows}
+ def part(typ):
+  result={}
+  for start in range(230,288,10):
+   result.update(chunk(typ,start,min(start+10,288)))
+  return result
+ records=[];idx=[i for i in range(8) if k>>i&1];
+ for kind in ('group','g2','g3'):
+    z=part(kind);no=part(kind+'0') if kind!='g3' else {}
+    for t in range(230,288):
+        i=t-201;anchor=p0[i]-b[i]
+        refs=DONORS if kind=='group' else REFS
+        for h,r in enumerate(refs):
+            if kind=='group':
+                for l in range(4):records.append((m,d['week'][t],'ARIMAX',d['week'][r],l,ar[t-230,h,l]))
+            full={'group':7,'g2':15,'g3':2**len(idx)-1}[kind]
+            for mask in range(full+1):
+                if mask==full:
+                    response=f[i]-b[i]
 
-    @cache
-    def path(t):
-        hist = residual[t-period:t].astype(np.float32)
-        cov = features[t-period:t+1].copy()
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)
-            impute = np.nan_to_num(np.nanmedian(cov[:-1], axis=0))
-        cov = np.where(np.isfinite(cov), cov, impute).astype(np.float32)
-        return hist, cov
-
-    assert all(np.isfinite(path(t)[0]).all() for t in tuple(weeks)+DONORS)
-    shape = (len(weeks), len(DONORS), 8)
-    output = np.empty(shape)
-    # The all-observed path is identical across references. Evaluate it once per week.
-    combos = [(i, j, m, tuple(mask)) for i in range(len(weeks)) for j in range(len(DONORS))
-              for m, mask in enumerate(masks(3)) if m < 7 or j == 0]
-    torch.set_num_threads(runtime["chronos_threads"])
-    torch.use_deterministic_algorithms(True)
-    if chronos._PIPELINE is None:
-        chronos._PIPELINE = Chronos2Pipeline.from_pretrained(str(RAW / "chronos2"),
-                                                            device_map="cpu", dtype=torch.float32)
-    pipe = chronos._PIPELINE
-    keys = [f"cov{j}" for j in range(n_features)]
-    for begin in range(0, len(combos), GROUP_BATCH):
-        index = combos[begin:begin+GROUP_BATCH]
-
-        def run():
-            tasks = []
-            for i, j, _, (kh, ka, ks) in index:
-                hr, cr = path(int(weeks[i]))
-                hb, cb = path(DONORS[j])
-                cov = np.column_stack([(cr if ka else cb)[:, :4], (cr if ks else cb)[:, 4:]])
-                tasks.append({"target": hr if kh else hb,
-                              "past_covariates": {k:cov[:-1, l] for l, k in enumerate(keys)},
-                              "future_covariates": {k:cov[-1:, l] for l, k in enumerate(keys)}})
-            with torch.inference_mode():
-                q, _ = pipe.predict_quantiles(tasks, prediction_length=1, quantile_levels=chronos.QUANTILES,
-                        batch_size=runtime["chronos_batch_size"], cross_learning=False)
-            return [float(np.asarray(item)[0, 0, chronos.QUANTILES.index(.5)]) for item in q]
-
-        predicted = ckpt("attribution_v1_residual", str(begin), run)
-        for (i, j, m, _), v in zip(index, predicted, strict=True):
-            output[i, j, m] = v
-        if begin % (6 * GROUP_BATCH) == 0:
-            show(f"{market}: residual coalition replay {begin+len(index)}/{len(combos)}")
-    np.testing.assert_allclose(output[:, 0, -1], expected, atol=1e-6, rtol=0)
-    output[:, :, -1] = output[:, 0:1, -1]
-    assert np.isfinite(output).all()
-    return output
-
-
-# =====================================================
-# 4. Channel effects with all other families held fixed
-# =====================================================
-def channels(market, data, runtime, params, weeks, residual, d_hat, local, ckpt):
-    """Hold residual history and the other family fixed while replacing one channel family."""
-    import torch
-    from chronos import Chronos2Pipeline
-    ctx = params["chronos_context"]
-    v = np.column_stack([data["A"], data["S"]])
-    hist, cov = {}, {}
-    assert min(REFS)-ctx >= runtime["residual_start"] and max(REFS) < weeks[0]
-    for t in tuple(weeks)+REFS:
-        hist[t] = residual[t-ctx:t].astype(np.float32)
-        v0 = v[t-ctx:t+1]
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)
-            fill = np.nan_to_num(np.nanmedian(v0[:-1], axis=0))
-        cov[t] = np.where(np.isfinite(v0), v0, fill).astype(np.float32)
-    torch.set_num_threads(runtime["chronos_threads"])
-    torch.use_deterministic_algorithms(True)
-    if chronos._PIPELINE is None:
-        chronos._PIPELINE = Chronos2Pipeline.from_pretrained(str(RAW / "chronos2"),
-                                                            device_map="cpu", dtype=torch.float32)
-    pipe = chronos._PIPELINE
-    keys = [f"cov{k}" for k in range(v.shape[1])]
-    spec = [("g2", 0, 4), ("g3", 4, v.shape[1])]
-    all_masks = {p: {int(m):x for m, x in enumerate(masks(p))} for p in (4, 8)}
-    results = {}
-    for family, left, right in spec:
-        p = right-left
-        universe = all_masks[p]
-        at = {tuple(x):m for m, x in universe.items()}
-        main = [at[tuple(x)] for x in design(p, False)]
-        full = (1 << p)-1
-        special = [m for m in universe if m not in main]
-
-        # Add the remaining sentiment masks only at the selected local origin.
-        def stream():
-            for i, t in enumerate(weeks):
-                for j, r in enumerate(REFS):
-                    for m in main[:-1]:
-                        yield i, t, j, r, m
-                    if i == local:
-                        for m in special:
-                            yield i, t, j, r, m
-
-        tasks = list(stream())
-        store = {(i, j, full):d_hat[i] for i in range(len(weeks)) for j in range(len(REFS))}
-        for b in range(0, len(tasks), CHANNEL_BATCH):
-            items = tasks[b:b+CHANNEL_BATCH]
-
-            def batch():
-                feed = []
-                for i, t, j, r, m in items:
-                    cc = cov[t].copy()
-                    cc[:, left:right] = np.where(universe[m], cc[:, left:right], cov[r][:, left:right])
-                    feed.append(dict(target=hist[t],
-                        past_covariates={k:cc[:-1, l] for l, k in enumerate(keys)},
-                        future_covariates={k:cc[-1:, l] for l, k in enumerate(keys)}))
-                with torch.inference_mode():
-                    q, _ = pipe.predict_quantiles(feed, prediction_length=1, quantile_levels=chronos.QUANTILES,
-                                    batch_size=runtime["chronos_batch_size"], cross_learning=False)
-                return [float(np.asarray(x)[0, 0, chronos.QUANTILES.index(.5)]) for x in q]
-
-            for (i, t, j, r, m), value in zip(items, ckpt(f"channel_v1_{family}", str(b), batch), strict=True):
-                store[i, j, m] = value
-            if b % (10 * CHANNEL_BATCH) == 0:
-                show(f"{market}: {family} channel replays {b+len(items)}/{len(tasks)}")
-        results[family] = store, universe, main
-    return results
-
-
-
-
-# ========================================================
-# 5. Forecast reconciliation and export of model responses
-# ========================================================
-def rebuild(market, data, params, reference):
-    """Run both branches, then serialize every planned response with its reference date."""
-    weeks = np.arange(START, END)
-    local = int(np.argmax(abs(data["delta"][weeks])))
-    folder = output_root() / "explainability" / "cache" / market
-    token = signature()
-    with task_lock(folder):
-        ckpt = Checkpoints(folder / token, PROPOSED[market] + "_" + token, 25)
-        model = Residual.predict(data, params, RUNTIME, START, END, ckpt)
-        np.testing.assert_allclose(model["forecast"], reference, rtol=0, atol=1e-4)
-        floor = RUNTIME["residual_start"]
-        history = np.full(END, np.nan)
-        history[floor:] = data["delta"][floor:END] - Residual.base_changes(
-            data, params, RUNTIME, floor, END, ckpt, True)
-        trend = trends(data, params, RUNTIME, weeks, model["base_change"], market)
-        errors = residuals(data, params, RUNTIME, weeks, history, model["residual"], market, ckpt)
-        detail = channels(market, data, RUNTIME, params, weeks, history, model["residual"], local, ckpt)
-
-    # Mask bits run left to right in the documented feature order.
-    rows = []
-    for i, t in enumerate(weeks):
-        for branch, values in (("ARIMAX", trend), ("Chronos", errors)):
-            for j, ref in enumerate(DONORS):
-                for mask, value in enumerate(values[i, j]):
-                    rows.append((market, data["week"][t], branch, data["week"][ref], mask, value))
-        for family, (store, universe, sample) in detail.items():
-            for j, ref in enumerate(REFS):
-                for mask in (universe if i == local else sample):
-                    rows.append((market, data["week"][t], family, data["week"][ref], mask, store[i, j, mask]))
-    return pd.DataFrame(rows, columns=["market", "date", "branch", "reference_date", "mask", "response"])
+                else:
+                    if (t,r,mask) not in z:
+                        assert kind=='g3' and m=='hog';continue
+                    item=z[t,r,mask]
+                    center=anchor
+                    if kind=='g2':center=no[t,r,mask]
+                    if kind in ['group'] and mask<6:center=no[t,r,mask&6]
+                    response=center+np.clip(item-center,-bound[i],bound[i])
+                records.append((m,d['week'][t],'Chronos' if kind=='group' else kind,d['week'][r],mask,response))
+ return pd.DataFrame(records,columns='market date branch reference_date mask response'.split())

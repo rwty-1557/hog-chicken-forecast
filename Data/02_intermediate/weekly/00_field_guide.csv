@@ -1,0 +1,30 @@
+﻿file,column,meaning,unit_or_scale,source_field,final_field
+All weekly tables,week,Monday of the week,YYYY-MM-DD,week,week
+01_chicken_g0_price.csv,price_cny_per_kg,Weekly average chicken price,CNY/kg,chicken_price,price_cny_per_kg
+02_chicken_g1_economic.csv,economic_pc1,Economic and industrial principal component 1,PC score,epc1_c,g1_epc1_c_lag1
+03_chicken_g2_public_attention.csv,attention_pc1,Public attention principal component 1,PC score,bpc1_c,g2_bpc1_c_lag1_diff
+03_chicken_g2_public_attention.csv,attention_pc2,Public attention principal component 2,PC score,bpc2_c,g2_bpc2_c_lag1_diff
+03_chicken_g2_public_attention.csv,attention_pc3,Public attention principal component 3,PC score,bpc3_c,g2_bpc3_c_lag1_diff
+03_chicken_g2_public_attention.csv,attention_pc5,Public attention principal component 5,PC score,bpc5_c,g2_bpc5_c_lag1_diff
+04_chicken_g3_news_sentiment.csv,price_quotation,Price quotation sentiment,0-100,CP_FSI_PC,g3_pc_lag1
+04_chicken_g3_news_sentiment.csv,supply_capacity,Supply capacity sentiment,0-100,CP_FSI_SC,g3_sc_lag1
+04_chicken_g3_news_sentiment.csv,demand_consumption,Demand and consumption sentiment,0-100,CP_FSI_DC,g3_dc_lag1
+04_chicken_g3_news_sentiment.csv,cost_profit,Cost and profit sentiment,0-100,CP_FSI_CP,g3_cp_lag1
+04_chicken_g3_news_sentiment.csv,disease_risk,Disease risk sentiment,0-100,CP_FSI_DR,g3_dr_lag1
+04_chicken_g3_news_sentiment.csv,policy_regulation,Policy and regulation sentiment,0-100,CP_FSI_PR,g3_pr_lag1
+04_chicken_g3_news_sentiment.csv,industry_expectations,Industry expectations sentiment,0-100,CP_FSI_IE,g3_ie_lag1
+04_chicken_g3_news_sentiment.csv,emergency_events,Emergency events sentiment,0-100,CP_FSI_EE,g3_ee_lag1
+05_hog_g0_price.csv,price_cny_per_kg,Weekly average hog futures price,CNY/kg,weekly average hog futures prices,price_cny_per_kg
+06_hog_g1_economic.csv,economic_pc1,Economic and industrial principal component 1,PC score,EPC1_H,g1_epc1_h_lag1
+07_hog_g2_public_attention.csv,attention_pc1,Public attention principal component 1,PC score,bPC1_h,g2_bpc1_h_lag1_diff
+07_hog_g2_public_attention.csv,attention_pc2,Public attention principal component 2,PC score,bPC2_h,g2_bpc2_h_lag1_diff
+07_hog_g2_public_attention.csv,attention_pc3,Public attention principal component 3,PC score,bPC3_h,g2_bpc3_h_lag1_diff
+07_hog_g2_public_attention.csv,attention_pc4,Public attention principal component 4,PC score,bPC4_h,g2_bpc4_h_lag1_diff
+08_hog_g3_news_sentiment.csv,price_quotation,Price quotation sentiment,0-100,HFP_FSI_PC,g3_pc_lag1
+08_hog_g3_news_sentiment.csv,supply_capacity,Supply capacity sentiment,0-100,HFP_FSI_SC,g3_sc_lag1
+08_hog_g3_news_sentiment.csv,demand_consumption,Demand and consumption sentiment,0-100,HFP_FSI_DC,g3_dc_lag1
+08_hog_g3_news_sentiment.csv,cost_profit,Cost and profit sentiment,0-100,HFP_FSI_CP,g3_cp_lag1
+08_hog_g3_news_sentiment.csv,disease_risk,Disease risk sentiment,0-100,HFP_FSI_DR,g3_dr_lag1
+08_hog_g3_news_sentiment.csv,policy_regulation,Policy and regulation sentiment,0-100,HFP_FSI_PR,g3_pr_lag1
+08_hog_g3_news_sentiment.csv,industry_expectations,Industry expectations sentiment,0-100,HFP_FSI_IE,g3_ie_lag1
+08_hog_g3_news_sentiment.csv,emergency_events,Emergency events sentiment,0-100,HFP_FSI_EE,g3_ee_lag1

@@ -5,17 +5,16 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent / "Code"))
 import csv
 
-from settings import ROOT, data_dir, output_root, read
-from data_load import PRICE_COLUMNS, load
+from settings import NAMES, SPLITS, data_dir, output_root, read
+from data_load import align_weekly, fields_for, load
 
 # ===========================================
 # 1. Weekly split boundaries and market order
 # ===========================================
 # Run python datacreate.py to write outputs/data_exports/.
 # Each interval includes its first index and excludes its last index.
-# The forecasting scripts read Data/ directly, so these exports are optional.
-SPLITS = {"train": (0, 201), "validation": (201, 230), "test": (230, 288)}
-MARKETS = ("hog", "chicken")
+# The forecasting scripts read Data/03_final/ directly, so these exports are optional.
+MARKETS = NAMES
 RUNTIME = "runtime.json"
 
 
@@ -42,13 +41,13 @@ def main():
     if tuple(config[key] for key in ("test_start", "test_end_exclusive", "total_weeks")) != (230,288,288):
         raise ValueError("The supplied split review presumes the frozen 288-week runtime.")
     for market in MARKETS:
-        data = load(data_dir(market), market, config)
-        # Match the column names to the E, A and S channel order in data_load.py.
-        _, econ, activity, sentiment = PRICE_COLUMNS[market]
-        fields = ["week", "price_cny_per_kg",
-                  *[f"g1_{key.lower()}_lag1" for key in econ],
-                  *[f"g2_{key.lower()}_lag1_diff" for key in activity],
-                  *[f"g3_{key.rsplit('_',1)[-1]}_lag1" for key in sentiment]]
+        data = align_weekly(market, config)
+        frozen = load(data_dir(market), market, config)
+        # Compare every price, input value, missing position and date before export.
+        for key in data:
+            np.testing.assert_array_equal(data[key], frozen[key], err_msg=f"{market} {key}")
+        print(f"{market}: all 288 rows match Data/03_final.")
+        fields = fields_for(market)
         # The price in row t is the response. The exogenous inputs already carry their lags.
         design = np.column_stack([data[key] for key in ("y", "E", "A", "S")])
         rows = [(date, *("" if not np.isfinite(x) else float(x) for x in row))

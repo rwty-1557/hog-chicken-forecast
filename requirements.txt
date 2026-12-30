@@ -1,5 +1,5 @@
 # Windows x86-64, CPython 3.13. Run setup_env.cmd to install the CPU wheel first.
--r requirements-torch.txt
+torch==2.9.0+cpu
 
 # Forecasting and numerical packages
 chronos-forecasting==2.3.2

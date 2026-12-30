@@ -4,7 +4,7 @@ import sys
 from functools import lru_cache
 from importlib.metadata import version
 
-from settings import ROOT, RAW, RUNTIME, START, END, data_dir, output_root, interval_score
+from settings import ROOT, DATA, RUNTIME, START, END, data_dir, output_root, interval_score
 from checkpoints import Checkpoints, save_csv, task_lock
 from data_load import load
 import numpy as np
@@ -14,14 +14,14 @@ import numpy as np
 # =====================================
 PROPOSED = {"hog": "T6-06", "chicken": "T6-12"}
 FIELDS = ("row_id", "seed", "date", "actual", "forecast", "previous")
-COMPONENTS = ("previous", "base_change", "base", "inertia", "residual", "correction", "forecast")
+COMPONENTS = ("previous", "base_change", "base", "residual", "beta", "no_news", "bound", "news", "correction", "forecast")
 
 
 # ========================================
 # 2. Checkpoint signature for this process
 # ========================================
-# Cache the digest once per worker. Changes to the source files, including
-# comments, give the next process a different checkpoint directory.
+# Cache the digest once per worker. Changes to the source files, apart from
+# the independent news extraction scripts, give the next process a different checkpoint directory.
 @lru_cache
 def signature():
     """Avoid reusing a checkpoint after changes to inputs, code, settings or libraries."""
@@ -29,9 +29,9 @@ def signature():
     for name in ("numpy", "pandas", "scipy", "statsmodels", "scikit-learn",
                  "torch", "chronos-forecasting", "transformers"):
         h.update(version(name).encode())
-    for folder in (ROOT / "Code", RAW):
+    for folder in (ROOT / "Code", DATA / "03_final", DATA / "chronos2"):
         for path in sorted(folder.rglob("*")):
-            if path.suffix in (".py", ".json", ".csv", ".xlsx", ".safetensors"):
+            if "News" not in path.relative_to(ROOT).parts and path.suffix in (".py", ".json", ".csv", ".xlsx", ".safetensors"):
                 h.update(path.relative_to(ROOT).as_posix().encode())
                 with path.open("rb") as f:
                     h.update(hashlib.file_digest(f, "sha256").digest())
@@ -81,3 +81,23 @@ def execute(key, market, predict, smoke=False):
               f"MAPE {result['MAPE']:.6f}% | DA {result['DA']:.4f}% -> {out / (key+'.csv')}",
               flush=True)
         return result
+
+# ============================
+# 5. Standalone model commands
+# ============================
+def run_single(rows, forecast):
+    """Pass only a supported row to the implementation in the current file."""
+    import argparse
+    from Models import MODELS, PARAMETERS
+
+    parser = argparse.ArgumentParser(description="Run one model with its frozen paper settings.")
+    parser.add_argument("--row", type=str.upper, choices=rows, required=True)
+    parser.add_argument("--smoke", action="store_true", help="Only the first two test weeks.")
+    args = parser.parse_args()
+    market, _ = MODELS[args.row]
+
+    def predict(data, end, cache):
+        from Models import comparator
+        return comparator(args.row, data, end, cache)
+
+    return execute(args.row, market, predict, args.smoke)

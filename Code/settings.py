@@ -7,10 +7,13 @@ from pathlib import Path
 # 1. Project paths and market identifiers
 # =======================================
 ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "Data"
+DATA = ROOT / "Data"
+INTERMEDIATE = DATA / "02_intermediate"
+FINAL = DATA / "03_final"
+SPLITS = {"train": (0, 201), "validation": (201, 230), "test": (230, 288)}
 RESULTS = ROOT / "Results"
 CONFIG = ROOT / "Code" / "config"
-NAMES = ("hog", "chicken")
+NAMES = ("chicken", "hog")
 
 
 # Set FORECAST_OUTPUT_DIR to a relative path such as outputs/run_2
@@ -45,7 +48,7 @@ def read(name):
 
 
 def data_dir(target):
-    return RAW / target
+    return FINAL / target
 
 # The test interval is [START, END). Week START - 1 supplies its first lag.
 RUNTIME = read("runtime.json")
